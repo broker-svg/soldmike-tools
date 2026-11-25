@@ -8,7 +8,7 @@ const moveOf=id=>MOVES.find(m=>m.id==id)||MOVES[0];
 const LS='storyboardStudio.v1';
 const UPD={ready:false,mine:(()=>{const e=document.querySelector('script[src*="app.js"]');const m=e&&e.getAttribute('src').match(/v=([^&]+)/);return m?m[1]:''})()};
 const LINKED=['script','gfx','broll','loc','pos','move','hard','lens','fps','kind','roll','beat','notes'];
-const VIEWS=[['bird',"Bird's-eye"],['story','Storyboard'],['list','Shot List'],['shoot','Shoot Order'],['build','Combos & Hard Moves'],['script','Script']];
+const VIEWS=[['bird',"Bird's-eye"],['story','Storyboard'],['list','Shot List'],['shoot','Shoot Order'],['build','Combos & Hard Moves'],['tale','Story'],['script','Script']];
 
 const S={boards:{},meta:clone(SEED_META),order:[]};
 SEED_BOARDS.forEach(b=>{S.boards[b.id]=clone(b);S.order.push(b.id)});
@@ -232,11 +232,11 @@ function renderMain(){
   if(U.sec==='cat')return renderCat();
   if(U.sec==='area')return renderArea();
   const b=B();
-  const sbs=U.sbs&&!!folderOf(b)&&siblings(b).length>0;const v=sbs?sbsView(b):{bird:birdView,story:storyView,list:listView,shoot:shootView,build:buildView,script:scriptView}[U.view](U.view==='story'?b:act(b));
+  const sbs=U.sbs&&!!folderOf(b)&&siblings(b).length>0;const v=sbs?sbsView(b):{bird:birdView,story:storyView,list:listView,shoot:shootView,build:buildView,tale:taleView,script:scriptView}[U.view](U.view==='story'?b:act(b));
   $('main').innerHTML=`<div class="head"><div><h1 id="bName" title="Tap to rename this board" style="cursor:text">${esc(b.name)} <span style="font-size:.55em;opacity:.45;font-weight:400">✎ rename</span></h1><div class="sub">${folderOf(b)?esc(AREAS.find(x=>x[0]===areaOf(b))[1])+' › '+esc(fnameOf(b))+' · ':''}${esc(b.sub||'')} · ${esc(b.status||'')}</div></div>
     <div class="acts">${tplBtn(b)}${!folderOf(b)&&!SEED_BOARDS.some(x=>x.id===b.id)?`<button class="btn" id="rmV" data-lab="Delete board">Delete board</button>`:''}<button class="btn" id="addV">Add version</button><button class="btn" id="dupB">Duplicate board</button><button class="btn pri" id="addS">Add shot</button></div></div>
   ${versionBar(b)}${U.addPick?pickHTML(b):''}${sbs?'':`<div class="tabs" role="tablist">${VIEWS.map(([k,n])=>`<button class="tab ${U.view===k?'on':''}" role="tab" aria-selected="${U.view===k}" data-v="${k}">${n}</button>`).join('')}</div>`}${v}`;
-  wireMain(b);if(U.view==='script'&&!sbs)wireScript(b);
+  wireMain(b);if(U.view==='script'&&!sbs)wireScript(b);if(U.view==='tale'&&!sbs)wireTale(b);
 }
 function siblings(b){return b.family?S.order.map(i=>S.boards[i]).filter(x=>x&&x.family===b.family&&x.id!==b.id):[]}
 function versionBar(b){
@@ -447,6 +447,32 @@ function renderCat(){
   wireNewForm({cat:c.id},renderCat);
 }
 function newShot(){return {id:'s'+Math.random().toString(36).slice(2,9),roll:'B',kind:'wide',beat:'New',loc:'Location',pos:'',dur:2,move:1,hard:1,lens:'24mm',fps:30,script:'',gfx:'',broll:'',f:{scene:'living'}}}
+
+/* ---------- Story tab (Nov 25): story before script ---------- */
+const TALE_TYPES=['Teach my skillset','Mindset','Complex issue, my point of view','My polarizing belief'];
+const TALE=[
+  ['What is it about?',[['topic','Topic','What is this video about?']]],
+  ['Desired outcome',[['out','Benefits','What do they want?'],['outWhy','Why','Why do they want it?']]],
+  ['Burning problem',[['pain','Pain','What is hurting them?'],['painWhy','Why','Why does it matter?']]],
+  ['A clear solution',[['steps','Steps','What do they do? One step per line.'],['stepsWhy','Why','Why does it work?']]],
+  ['Make it yours',[['side','Pick a side','Where do you stand?'],['angle','Novel perspective','What angle is new?']]]];
+const TALE_KEYS=TALE.flatMap(g=>g[1].map(f=>f[0]));
+const taleCount=t=>TALE_KEYS.filter(k=>((t||{})[k]||'').trim()).length;
+function taleView(b){const t=b.tale||{};
+  return `<div class="scv">
+  <div class="scbox tlhd"><div><b id="tlN">${taleCount(t)} of ${TALE_KEYS.length} answered</b><span>Story first, then script, then shots.</span></div><div class="scacts"><button class="btn" id="tlCopy">Copy for Claude</button><button class="btn pri" id="tlGo">Send to Script</button></div></div>
+  ${TALE.map(([h,fs],i)=>`<div class="scbox"><div class="schd"><h2><span class="tln">${i+1}</span>${esc(h)}</h2></div>
+  ${i===0?`<div class="tlch" role="group" aria-label="Type of video">${TALE_TYPES.map(x=>`<button class="btn ${t.type===x?'pri':''}" aria-pressed="${t.type===x}" data-tlt="${esc(x)}">${esc(x)}</button>`).join('')}</div>`:''}
+  <div class="tlg">${fs.map(([k,n,q])=>`<label class="tlf"><span>${esc(n)}</span><textarea data-tl="${k}" rows="3" placeholder="${esc(q)}">${esc(t[k]||'')}</textarea></label>`).join('')}</div></div>`).join('')}</div>`}
+function taleText(b){const t=b.tale||{},o=[];if(t.type)o.push('Type: '+t.type);
+  TALE.forEach(([h,fs])=>{const x=fs.filter(f=>(t[f[0]]||'').trim());if(x.length)o.push(h.toUpperCase()+'\n'+x.map(f=>f[1]+': '+t[f[0]].trim()).join('\n'))});return o.join('\n\n')}
+function taleDraft(b){const t=b.tale||{};return ['topic','side','angle','pain','painWhy','out','outWhy','steps','stepsWhy'].map(k=>(t[k]||'').trim()).filter(Boolean).join('\n\n')}
+function wireTale(b){const m=$('main');
+  m.querySelectorAll('[data-tl]').forEach(e=>e.oninput=()=>{b.tale=b.tale||{};b.tale[e.dataset.tl]=e.value;$('tlN').textContent=taleCount(b.tale)+' of '+TALE_KEYS.length+' answered';touch(b)});
+  m.querySelectorAll('[data-tlt]').forEach(e=>e.onclick=()=>{b.tale=b.tale||{};b.tale.type=b.tale.type===e.dataset.tlt?'':e.dataset.tlt;touch(b);renderMain()});
+  $('tlCopy').onclick=()=>{if(!taleCount(b.tale))return toast('Answer at least one question first');navigator.clipboard.writeText('Story selling. Write the script from my answers only.\n\nBoard: '+b.name+'\n'+taleText(b)).then(()=>toast('Copied. Paste it to Claude'),()=>toast('Copy blocked by the browser'))};
+  $('tlGo').onclick=()=>{const x=taleDraft(b);if(!x)return toast('Answer at least one question first');b.scripts=b.scripts||[];const id='sc'+Date.now().toString(36);b.scripts.push({id,name:'Story draft',text:x});U.sedit=id;U.view='script';touch(b);render();toast('Your answers are in a new script. Edit from here')};
+}
 
 /* ---------- Script tab + teleprompter (Nov 8) ---------- */
 const spoken=s=>s.roll==='A'||s.kind==='agent';
