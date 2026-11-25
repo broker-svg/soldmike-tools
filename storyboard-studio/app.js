@@ -450,6 +450,11 @@ function newShot(){return {id:'s'+Math.random().toString(36).slice(2,9),roll:'B'
 
 /* ---------- Story tab (Nov 25): story before script ---------- */
 const TALE_TYPES=['Teach my skillset','Mindset','Complex issue, my point of view','My polarizing belief'];
+const TALE_HOW=[
+  ['pas','Problem, agitate, solve','Ads and common problems',[['Problem',['topic','pain']],['Agitate',['painWhy','side']],['Solve',['angle','steps','stepsWhy','out','outWhy']]]],
+  ['aida','Attention, interest, desire, action','Listings and offers',[['Attention',['topic','angle']],['Interest',['pain','painWhy','side']],['Desire',['out','outWhy']],['Action',['steps','stepsWhy']]]],
+  ['arc','Setup, conflict, climax','Personal and client stories',[['Setup',['topic','out','outWhy']],['Conflict',['pain','painWhy','side']],['Climax',['angle','steps','stepsWhy']]]]];
+const taleHow=t=>TALE_HOW.find(x=>x[0]===(t||{}).how);
 const TALE=[
   ['What is it about?',[['topic','Topic','What is this video about?']]],
   ['Desired outcome',[['out','Benefits','What do they want?'],['outWhy','Why','Why do they want it?']]],
@@ -463,13 +468,15 @@ function taleView(b){const t=b.tale||{};
   <div class="scbox tlhd"><div><b id="tlN">${taleCount(t)} of ${TALE_KEYS.length} answered</b><span>Story first, then script, then shots.</span></div><div class="scacts"><button class="btn" id="tlCopy">Copy for Claude</button><button class="btn pri" id="tlGo">Send to Script</button></div></div>
   ${TALE.map(([h,fs],i)=>`<div class="scbox"><div class="schd"><h2><span class="tln">${i+1}</span>${esc(h)}</h2></div>
   ${i===0?`<div class="tlch" role="group" aria-label="Type of video">${TALE_TYPES.map(x=>`<button class="btn ${t.type===x?'pri':''}" aria-pressed="${t.type===x}" data-tlt="${esc(x)}">${esc(x)}</button>`).join('')}</div>`:''}
-  <div class="tlg">${fs.map(([k,n,q])=>`<label class="tlf"><span>${esc(n)}</span><textarea data-tl="${k}" rows="3" placeholder="${esc(q)}">${esc(t[k]||'')}</textarea></label>`).join('')}</div></div>`).join('')}</div>`}
-function taleText(b){const t=b.tale||{},o=[];if(t.type)o.push('Type: '+t.type);
+  <div class="tlg">${fs.map(([k,n,q])=>`<label class="tlf"><span>${esc(n)}</span><textarea data-tl="${k}" rows="3" placeholder="${esc(q)}">${esc(t[k]||'')}</textarea></label>`).join('')}</div></div>`).join('')}
+  <div class="scbox"><div class="schd"><h2><span class="tln">${TALE.length+1}</span>How will you tell it?</h2></div><div class="tlch" role="group" aria-label="How will you tell it">${TALE_HOW.map(x=>`<button class="btn ${t.how===x[0]?'pri':''}" aria-pressed="${t.how===x[0]}" data-tlh="${x[0]}">${esc(x[1])}</button>`).join('')}</div><div class="tlhint">${taleHow(t)?'Good for: '+esc(taleHow(t)[2].toLowerCase())+'. Send to Script puts your answers in this order.':'Pick one. It sets the order of your script.'}</div></div></div>`}
+function taleText(b){const t=b.tale||{},o=[];if(t.type)o.push('Type: '+t.type);if(taleHow(t))o.push('Tell it as: '+taleHow(t)[1]);
   TALE.forEach(([h,fs])=>{const x=fs.filter(f=>(t[f[0]]||'').trim());if(x.length)o.push(h.toUpperCase()+'\n'+x.map(f=>f[1]+': '+t[f[0]].trim()).join('\n'))});return o.join('\n\n')}
-function taleDraft(b){const t=b.tale||{};return ['topic','side','angle','pain','painWhy','out','outWhy','steps','stepsWhy'].map(k=>(t[k]||'').trim()).filter(Boolean).join('\n\n')}
+function taleDraft(b){const t=b.tale||{},h=taleHow(t);if(h)return h[3].map(([n,ks])=>{const x=ks.map(k=>(t[k]||'').trim()).filter(Boolean);return x.length?'— '+n+' —\n'+x.join('\n\n'):''}).filter(Boolean).join('\n\n');return ['topic','side','angle','pain','painWhy','out','outWhy','steps','stepsWhy'].map(k=>(t[k]||'').trim()).filter(Boolean).join('\n\n')}
 function wireTale(b){const m=$('main');
   m.querySelectorAll('[data-tl]').forEach(e=>e.oninput=()=>{b.tale=b.tale||{};b.tale[e.dataset.tl]=e.value;$('tlN').textContent=taleCount(b.tale)+' of '+TALE_KEYS.length+' answered';touch(b)});
   m.querySelectorAll('[data-tlt]').forEach(e=>e.onclick=()=>{b.tale=b.tale||{};b.tale.type=b.tale.type===e.dataset.tlt?'':e.dataset.tlt;touch(b);renderMain()});
+  m.querySelectorAll('[data-tlh]').forEach(e=>e.onclick=()=>{b.tale=b.tale||{};b.tale.how=b.tale.how===e.dataset.tlh?'':e.dataset.tlh;touch(b);renderMain()});
   $('tlCopy').onclick=()=>{if(!taleCount(b.tale))return toast('Answer at least one question first');navigator.clipboard.writeText('Story selling. Write the script from my answers only.\n\nBoard: '+b.name+'\n'+taleText(b)).then(()=>toast('Copied. Paste it to Claude'),()=>toast('Copy blocked by the browser'))};
   $('tlGo').onclick=()=>{const x=taleDraft(b);if(!x)return toast('Answer at least one question first');b.scripts=b.scripts||[];const id='sc'+Date.now().toString(36);b.scripts.push({id,name:'Story draft',text:x});U.sedit=id;U.view='script';touch(b);render();toast('Your answers are in a new script. Edit from here')};
 }
