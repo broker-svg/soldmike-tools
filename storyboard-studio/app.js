@@ -14,6 +14,7 @@ const S={boards:{},meta:clone(SEED_META),order:[]};
 SEED_BOARDS.forEach(b=>{S.boards[b.id]=clone(b);S.order.push(b.id)});
 const U={sec:'board',board:'merino',view:'bird',shot:null,itab:'frame',ctab:{},allTab:{},showHid:false,scope:'whole',cat:null,groupBy:'loc',shootLook:'list'};
 try{const p=JSON.parse(localStorage.getItem('storyboardStudio.shootView'));if(p){U.groupBy=p.groupBy==='lens'?'lens':'loc';U.shootLook=p.shootLook==='cards'?'cards':'list'}}catch(e){}
+let bigCards=true;try{bigCards=localStorage.getItem('storyboardStudio.cards')!=='small'}catch(e){}
 const saveShootPrefs=()=>{try{localStorage.setItem('storyboardStudio.shootView',JSON.stringify({groupBy:U.groupBy,shootLook:U.shootLook}))}catch(e){}};
 let db=null,assets=null,saved={},timer=null,dirty=new Set(),metaDirty=false;
 
@@ -313,11 +314,11 @@ function birdView(b){
   </div></div>
   ${(b.flags||[]).length?`<div class="sect">Notes to check</div>${flagsHTML(b)}`:''}`;
 }
-function allTabs(b){const a=U.allTab[b.id]??(b.fill?'hero':'frame');return `<div class="alltabs"><span class="seglab">Show all</span><div class="seg2">${[['frame','Frame'],['hero','Hero'],['gimbal','Gimbal']].map(([k,l])=>`<button data-all="${k}" class="${a===k?'on':''}">${l}</button>`).join('')}</div></div>`}
+function allTabs(b){const a=U.allTab[b.id]??(b.fill?'hero':'frame');return `<div class="alltabs"><span class="seglab">Show all</span><div class="seg2">${[['frame','Frame'],['hero','Hero'],['gimbal','Gimbal']].map(([k,l])=>`<button data-all="${k}" class="${a===k?'on':''}">${l}</button>`).join('')}</div>${b.aspect==='16/9'?'':`<span class="seglab">Card size</span><div class="seg2">${[['big','Large'],['small','Small']].map(([k,l])=>`<button data-size="${k}" class="${bigCards===(k==='big')?'on':''}">${l}</button>`).join('')}</div>`}</div>`}
 function storyView(b){
   const runs=comboRuns(b),pos={};runs.forEach(r=>r.shots.forEach((s,i)=>pos[s.id]={k:r.key,i:i+1,n:r.shots.length}));
   const hc=b.shots.filter(s=>s.hidden).length;let vn=0;
-  return `${legend(b)}${allTabs(b)}${hc?`<label class="showhid"><input type="checkbox" id="showHid" ${U.showHid?'checked':''}> Show hidden shots (${hc})</label>`:''}<div class="board${b.fill?' fillv':''}" id="boardGrid">${b.shots.map((s,i)=>{
+  return `${legend(b)}${allTabs(b)}${hc?`<label class="showhid"><input type="checkbox" id="showHid" ${U.showHid?'checked':''}> Show hidden shots (${hc})</label>`:''}<div class="board${b.fill?' fillv':''}${bigCards&&b.aspect!=='16/9'?' big':''}" id="boardGrid">${b.shots.map((s,i)=>{
     if(s.hidden&&!U.showHid)return '';const no=s.hidden?'':++vn;
     const k=KINDS[s.kind],m=moveOf(s.move),tab=U.ctab[s.id]||(b.fill&&heroSrc(s)?'hero':'frame'),p=pos[s.id];
     const line=esc(s.script||s.title||s.gfx||'').replace(/\[[^\]]*\]/g,x=>`<mark>${x}</mark>`);
@@ -552,6 +553,7 @@ function wireMain(b){
   m.querySelectorAll('.tile,.mini[data-s]').forEach(e=>e.onclick=()=>open(e.dataset.s));
   m.querySelectorAll('[data-open]').forEach(e=>e.onclick=()=>open(e.dataset.open));
   m.querySelectorAll('[data-t]').forEach(e=>e.onclick=ev=>{ev.stopPropagation();U.ctab[e.dataset.id]=e.dataset.t;U.allTab[B().id]='';renderMain()});
+  m.querySelectorAll('[data-size]').forEach(e=>e.onclick=()=>{bigCards=e.dataset.size==='big';try{localStorage.setItem('storyboardStudio.cards',e.dataset.size)}catch(x){}renderMain()});
   m.querySelectorAll('[data-all]').forEach(e=>e.onclick=()=>{const b=B(),k=e.dataset.all;U.allTab[b.id]=k;b.shots.forEach(s=>{U.ctab[s.id]=(k==='hero'&&!heroSrc(s))||(k==='gimbal'&&!gimbalSrc(s))?'frame':k});renderMain()});
   m.querySelectorAll('.card[draggable],.mini[draggable]').forEach(c=>{
     c.addEventListener('dragstart',ev=>{ev.dataTransfer.setData('text/plain',c.dataset.s);c.classList.add('drag')});
