@@ -317,9 +317,9 @@ function birdView(b){
 function allTabs(b){const a=U.allTab[b.id]??(b.fill?'hero':'frame');return `<div class="alltabs"><span class="seglab">Show all</span><div class="seg2">${[['frame','Frame'],['hero','Hero'],['gimbal','Gimbal']].map(([k,l])=>`<button data-all="${k}" class="${a===k?'on':''}">${l}</button>`).join('')}</div>${b.aspect==='16/9'?'':`<span class="seglab">Card size</span><div class="seg2">${[['big','Large'],['small','Small']].map(([k,l])=>`<button data-size="${k}" class="${bigCards===(k==='big')?'on':''}">${l}</button>`).join('')}</div>`}</div>`}
 function storyView(b){
   const runs=comboRuns(b),pos={};runs.forEach(r=>r.shots.forEach((s,i)=>pos[s.id]={k:r.key,i:i+1,n:r.shots.length}));
-  const hc=b.shots.filter(s=>s.hidden).length;let vn=0;
-  return `${legend(b)}${allTabs(b)}${hc?`<label class="showhid"><input type="checkbox" id="showHid" ${U.showHid?'checked':''}> Show hidden shots (${hc})</label>`:''}<div class="board${b.fill?' fillv':''}${bigCards&&b.aspect!=='16/9'?' big':''}" id="boardGrid">${b.shots.map((s,i)=>{
-    if(s.hidden&&!U.showHid)return '';const no=s.hidden?'':++vn;
+  const hc=b.shots.filter(s=>s.hidden).length,fl=filtOf(b);let vn=0;
+  return `${filterBar(b)}${filterNote(b)}${plainKinds(b)?'':legend(b)}${allTabs(b)}${hc?`<label class="showhid"><input type="checkbox" id="showHid" ${U.showHid?'checked':''}> Show hidden shots (${hc})</label>`:''}<div class="board${b.fill?' fillv':''}${bigCards&&b.aspect!=='16/9'?' big':''}" id="boardGrid">${b.shots.map((s,i)=>{
+    if(s.hidden&&!U.showHid)return '';const no=s.hidden?'':++vn;if(fl&&(s.roll==='G'||dayType(s)!==fl))return '';
     const k=KINDS[s.kind],m=moveOf(s.move),tab=U.ctab[s.id]||(b.fill&&heroSrc(s)?'hero':'frame'),p=pos[s.id];
     const line=esc(s.script||s.title||s.gfx||'').replace(/\[[^\]]*\]/g,x=>`<mark>${x}</mark>`);
     return `<article class="card ${U.shot===s.id?'sel':''}${s.hidden?' hid':''}${p?' inc'+(p.i===1?' cfirst':'')+(p.i===p.n?' clast':''):''}" ${p?`style="--cc:${comboColor(p.k)}"`:''} draggable="true" data-s="${s.id}">
@@ -332,15 +332,15 @@ function storyView(b){
         ${moveBig(m,s)}
         <button class="editb" data-open="${s.id}">Edit shot</button>
         <div class="cfoot">${comboBtn(b.id,s)}<label class="capt hidt"><input type="checkbox" data-hid="${b.id}|${s.id}" ${s.hidden?'checked':''}>Hide</label><button class="delb" data-del="${b.id}|${s.id}">Delete</button></div></div>
-      ${combosNext(b,i)?`<div class="link"><span class="lk" title="${esc(s.link||'Linked to next clip')}">${esc(s.combo)}</span></div>`:''}
+      ${!fl&&combosNext(b,i)?`<div class="link"><span class="lk" title="${esc(s.link||'Linked to next clip')}">${esc(s.combo)}</span></div>`:''}
     </article>`}).join('')}<button class="addcard" id="addS2">Add shot</button></div>`;
 }
 
 function listView(b){
-  let t=0;const notes=b.shots.filter(s=>s.ask).length;
-  const rows=b.shots.map((s,i)=>{const at=t;t+=+s.dur||0;const m=moveOf(s.move),k=KINDS[s.kind];
+  let t=0;const notes=b.shots.filter(s=>s.ask).length,fl=filtOf(b);
+  const rows=b.shots.map((s,i)=>{const at=t;t+=+s.dur||0;if(fl&&(s.roll==='G'||dayType(s)!==fl))return '';const m=moveOf(s.move),k=KINDS[s.kind];
     return `<tr data-open="${s.id}" class="${U.shot===s.id?'on':''}"><td class="n">${i+1}</td><td class="n">${tc(at)}</td><td class="n">${s.dur}s</td><td><span class="lb" style="background:${k.c}">${esc(k.label)}</span>${tagHTML(s)}</td><td class="n">${s.roll==='G'?'GFX':s.roll}</td><td>${esc(s.loc)}</td><td class="w">${s.combo?`<span class="cmb">${esc(s.combo)}</span>`:''}${esc(s.title||s.script||s.gfx)}${s.title&&s.script?'<br><small>'+esc(s.script)+'</small>':''}</td><td>${esc(m.name)} ${dots(s.hard||1)}</td><td class="n">${esc(s.lens)}${s.fps?' · '+s.fps:''}</td><td class="n">${s.got?'✓':''}</td><td class="w ask">${esc(s.ask||'')}</td></tr>`}).join('');
-  return `${legend(b)}${notes?`<div class="flag"><b>NOTES</b><span>${notes} ${notes===1?'note':'notes'} for Claude on this board. ${db?'Tell Claude to check your notes.':'Copy them and paste them to Claude.'}</span>${db?'':'<button class="btn" id="copyN" style="margin-left:auto">Copy notes</button>'}</div>`:''}<div class="tblwrap"><table class="sl"><thead><tr><th>#</th><th>At</th><th>Len</th><th>Label</th><th>Roll</th><th>Where</th><th>Shot</th><th>Move</th><th>Lens · fps</th><th>Got</th><th>Note for Claude</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+  return `${filterBar(b)}${filterNote(b)}${plainKinds(b)?'':legend(b)}${notes?`<div class="flag"><b>NOTES</b><span>${notes} ${notes===1?'note':'notes'} for Claude on this board. ${db?'Tell Claude to check your notes.':'Copy them and paste them to Claude.'}</span>${db?'':'<button class="btn" id="copyN" style="margin-left:auto">Copy notes</button>'}</div>`:''}<div class="tblwrap"><table class="sl"><thead><tr><th>#</th><th>At</th><th>Len</th><th>Label</th><th>Roll</th><th>Where</th><th>Shot</th><th>Move</th><th>Lens · fps</th><th>Got</th><th>Note for Claude</th></tr></thead><tbody>${rows}</tbody></table></div>`;
 }
 
 /* ---------- shoot order ---------- */
@@ -423,22 +423,25 @@ const dayType=s=>qType(s)||(gearOf(s)==='Drone'?'drone':parseInt(s.lens,10)>=35?
 const dayRoom=s=>s.kind==='drone'?'In the air':s.kind==='agent'?'Agent on camera':qRoom(s)||s.loc||'Other';
 function dayList(b,t){const at=s=>{const i=ROOMS.findIndex(x=>x[0]===qRoom(s));return i<0?99:i};return act(b).shots.filter(s=>s.roll!=='G'&&dayType(s)===t).map((s,i)=>[s,i]).sort((p,q)=>t==='drone'||t==='agent'?p[1]-q[1]:at(p[0])-at(q[0])||p[1]-q[1]).map(x=>x[0])}
 const dayTypes=b=>['wide','detail','drone','agent'].filter(t=>dayList(b,t).length);
+const filtOf=b=>U.lens&&dayTypes(b).includes(U.lens)?U.lens:null;
+const lensOf=(b,l)=>l==='drone'?'Mavic 3':[...new Set(dayList(b,l).map(s=>s.lens).filter(Boolean))].slice(0,2).join(' + ');
+function filterBar(b,day){const f=filtOf(b),ts=dayTypes(b);return ts.length?`<div class="dl" role="group" aria-label="Filter shots by camera">${ts.map(l=>{const x=dayList(b,l),d=x.filter(s=>s.got).length;return `<button data-lens="${l}" class="${l===f?'on':f?'off':''}" aria-pressed="${l===f}" style="--qc:${QC[l]}"><b>${QT[l][0]}</b><span>${esc(lensOf(b,l))}</span><i>${day?(d===x.length?'✓ Done':d+' of '+x.length):x.length+(x.length===1?' shot':' shots')}</i></button>`}).join('')}</div>`:''}
+function filterNote(b){const f=filtOf(b);return `<p class="dn">${f?`Showing ${dayList(b,f).length} ${QT[f][0].toLowerCase()} shots. <button class="fall" data-lens="${f}">Show all</button>`:'Showing all shots. Tap a camera to see only those.'}</p>`}
+const plainKinds=b=>b.shots.every(s=>s.roll!=='G'&&['wide','closeup','drone','agent'].includes(s.kind));
 function dayView(b){const ts=dayTypes(b);if(!ts.length)return '<div class="empty">No shots on this board yet.</div>';
-  if(!ts.includes(U.lens))U.lens=ts.find(t=>dayList(b,t).some(s=>!s.got))||ts[0];
-  const t=U.lens,list=dayList(b,t),done=list.filter(s=>s.got).length,nx=list.find(s=>!s.got),nt=ts.find(x=>x!==t&&dayList(b,x).some(s=>!s.got)),pos={};
+  const t=filtOf(b),list=t?dayList(b,t):ts.flatMap(l=>dayList(b,l)),done=list.filter(s=>s.got).length,nx=list.find(s=>!s.got),nt=ts.find(x=>x!==t&&dayList(b,x).some(s=>!s.got)),pos={};
   comboRuns(act(b)).forEach(r=>r.shots.forEach((s,i)=>pos[s.id]=[r.key,i+1,r.shots.length]));
-  const lens=l=>[...new Set(dayList(b,l).map(s=>s.lens).filter(Boolean))].slice(0,2).join(' + ');let last=null;
-  const row=(s,i)=>{const m=moveOf(s.move),rm=dayRoom(s),h=rm!==last?`<h3 class="dr">${esc(rm)}</h3>`:'',p=pos[s.id],op=U.how===s.id,res=heroSrc(s),how=gimbalSrc(s);last=rm;
+  let last=null,lt=null;
+  const row=(s,i)=>{const m=moveOf(s.move),rm=dayRoom(s),ty=dayType(s),sec=!t&&ty!==lt?`<h2 class="dsec" style="--qc:${QC[ty]}">${QT[ty][0]} · ${esc(lensOf(b,ty))}</h2>`:'',h=sec+(sec||rm!==last?`<h3 class="dr">${esc(rm)}</h3>`:''),p=pos[s.id],op=U.how===s.id,res=heroSrc(s),how=gimbalSrc(s);last=rm;lt=ty;
     return `${h}<article class="ds ${s.got?'got':''} ${s===nx?'next':''}" id="ds-${s.id}"><label class="dk"><input type="checkbox" data-dgot="${s.id}" ${s.got?'checked':''} aria-label="Got shot ${i+1}, ${esc(s.title||s.pos)}"></label>
     <button class="dm" data-how2="${s.id}" aria-expanded="${op}"><span class="dt">${frameHTML(s,'frame')}</span><span class="dx">${s===nx?'<em>Shoot this next</em>':''}<b>${i+1}. ${esc(s.title||s.pos||s.script)}</b><strong>${esc(m.name)}</strong><span>${esc(s.lens)}${s.fps?' · '+s.fps+' fps':''} · ${s.dur}s in the video</span>${p?`<span class="dc">Combo ${esc(p[0])}, clip ${p[1]} of ${p[2]} · roll ${+s.dur+4}s</span>`:''}<u>${op?'Hide':'How to shoot it'}</u></span></button>
     ${op?`<div class="dh"><div class="dv">${how?`<figure><video src="${esc(how)}" autoplay muted loop playsinline></video><figcaption>How to do it</figcaption></figure>`:''}${res?`<figure><video src="${esc(res)}" autoplay muted loop playsinline></video><figcaption>What it should look like</figcaption></figure>`:''}</div>${how||res?'':'<p>No clip for this move yet.</p>'}<p><b>Do this:</b> ${esc(m.tech)}</p><p><b>Watch out:</b> ${esc(m.mistake)}</p><p><b>Tip:</b> ${esc(m.tip)}</p>${s.notes?`<p><b>Your note:</b> ${esc(s.notes)}</p>`:''}<div class="df"><button class="btn" data-open="${s.id}">Edit shot</button><button class="btn pri" data-dgot2="${s.id}">${s.got?'Not done yet':'Got it, next shot'}</button></div></div>`:''}</article>`};
-  return `<div class="dl">${ts.map(l=>{const x=dayList(b,l),d=x.filter(s=>s.got).length;return `<button data-lens="${l}" class="${l===t?'on':''}" aria-pressed="${l===t}" style="--qc:${QC[l]}"><b>${QT[l][0]}</b><span>${esc(l==='drone'?'Mavic 3':lens(l))}</span><i>${d===x.length?'✓ Done':d+' of '+x.length}</i></button>`}).join('')}</div>
-  ${nx?'':`<div class="dd9"><b>${QT[t][0]} shots are done.</b>${nt?`<button class="btn pri" data-lens="${nt}">Switch to ${QT[nt][0]}${nt==='drone'||nt==='agent'?'':' · '+esc(lens(nt))}</button>`:'<span>That is every shot. You can pack up.</span>'}</div>`}
-  <p class="dn">${done} of ${list.length} ${QT[t][0].toLowerCase()} shots done. Tap a shot to see how to do it.</p>${list.map(row).join('')}
+  return `${filterBar(b,true)}
+  ${nx?'':`<div class="dd9"><b>${t?QT[t][0]+' shots are done.':'All shots are done.'}</b>${t&&nt?`<button class="btn pri" data-lens="${nt}">Switch to ${QT[nt][0]}${nt==='drone'||nt==='agent'?'':' · '+esc(lensOf(b,nt))}</button>`:'<span>That is every shot. You can pack up.</span>'}</div>`}
+  ${filterNote(b)}<p class="dn">${done} of ${list.length} done. Tap a shot to see how to do it.</p>${list.map(row).join('')}
   <div class="df"><button class="btn" id="dayReset">Clear all checkmarks</button></div>`}
 function wireDay(b){const m=$('main'),go=id=>{const e=$('ds-'+id);if(e)e.scrollIntoView({block:'center'})};
-  const mark=(id,v)=>{const s=shotById(b,id);s.got=v;touch(b);U.how=null;const n=dayList(b,U.lens).find(x=>!x.got);renderMain();if(v){if(n)go(n.id);else{const d=m.querySelector('.dd9');if(d)d.scrollIntoView({block:'center'})}}};
-  m.querySelectorAll('[data-lens]').forEach(e=>e.onclick=()=>{U.lens=e.dataset.lens;U.how=null;renderMain();const d=m.querySelector('.dl');if(d)d.scrollIntoView({block:'start'})});
+  const mark=(id,v)=>{const s=shotById(b,id);s.got=v;touch(b);U.how=null;const f=filtOf(b),n=(f?dayList(b,f):dayTypes(b).flatMap(l=>dayList(b,l))).find(x=>!x.got);renderMain();if(v){if(n)go(n.id);else{const d=m.querySelector('.dd9');if(d)d.scrollIntoView({block:'center'})}}};
   m.querySelectorAll('[data-dgot]').forEach(e=>e.onchange=()=>mark(e.dataset.dgot,e.checked));
   m.querySelectorAll('[data-dgot2]').forEach(e=>e.onclick=()=>mark(e.dataset.dgot2,!shotById(b,e.dataset.dgot2).got));
   m.querySelectorAll('[data-how2]').forEach(e=>e.onclick=()=>{const id=e.dataset.how2;U.how=U.how===id?null:id;renderMain();const x=$('ds-'+id);if(x){x.scrollIntoView({block:U.how?'start':'nearest'});x.querySelector('.dm').focus({preventScroll:true})}});
@@ -580,6 +583,7 @@ function wireMain(b){
   m.querySelectorAll('.tile,.mini[data-s]').forEach(e=>e.onclick=()=>open(e.dataset.s));
   m.querySelectorAll('[data-open]').forEach(e=>e.onclick=()=>open(e.dataset.open));
   m.querySelectorAll('[data-t]').forEach(e=>e.onclick=ev=>{ev.stopPropagation();U.ctab[e.dataset.id]=e.dataset.t;U.allTab[B().id]='';renderMain()});
+  m.querySelectorAll('[data-lens]').forEach(e=>e.onclick=()=>{const l=e.dataset.lens;U.lens=U.lens===l?null:l;U.how=null;renderMain();const d=m.querySelector('.dl');if(d){d.scrollIntoView({block:'start'});const n=d.querySelector(`[data-lens="${l}"]`);if(n)n.focus({preventScroll:true})}});
   m.querySelectorAll('[data-size]').forEach(e=>e.onclick=()=>{bigCards=e.dataset.size==='big';try{localStorage.setItem('storyboardStudio.cards',e.dataset.size)}catch(x){}renderMain()});
   m.querySelectorAll('[data-all]').forEach(e=>e.onclick=()=>{const b=B(),k=e.dataset.all;U.allTab[b.id]=k;b.shots.forEach(s=>{U.ctab[s.id]=(k==='hero'&&!heroSrc(s))||(k==='gimbal'&&!gimbalSrc(s))?'frame':k});renderMain()});
   m.querySelectorAll('.card[draggable],.mini[draggable]').forEach(c=>{
