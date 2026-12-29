@@ -138,7 +138,7 @@ const fnameOf=b=>b.fname||(b.family==='merino'?'1 Merino Rd':b.name);
 const verName=b=>(['merino','merinotour'].includes(b.id)?'Old plan · ':'')+(b.version||b.name);
 const rid=()=>'s'+Math.random().toString(36).slice(2,9);
 function foldersIn(a){const m={},out=[];S.order.forEach(id=>{const b=S.boards[id];if(!b||areaOf(b)!==a)return;const f=folderOf(b)||b.id;if(!m[f]){m[f]={id:f,name:fnameOf(b),boards:[]};out.push(m[f])}m[f].boards.push(b)});return out}
-function openFolder(fid){const f=foldersIn(U.area).find(x=>x.id===fid);if(!f)return;U.sec='board';U.board=f.boards[0].id;U.shot=null;U.sbs=false;render()}
+function openFolder(fid){const f=foldersIn(U.area).find(x=>x.id===fid);if(!f)return;U.sec='board';U.board=f.boards[0].id;if(f.boards[0].fill)U.view='story';U.shot=null;U.sbs=false;render()}
 function renderRail(){
   const a=U.area||'templates';
   const seg=`<div class="areas">${AREAS.map(([k,n])=>`<button class="${a===k?'on':''}" data-area="${k}">${n}</button>`).join('')}</div>`;
@@ -148,13 +148,14 @@ function renderRail(){
     const nb=b=>`<button class="nav ${U.sec==='board'&&U.board===b.id?'on':''}" data-b="${b.id}"><span>${esc(b.name)}</span><small>${b.shots.filter(s=>!s.hidden).length}</small></button>`;
     const cat=c=>{const ids=boardsIn(c.id);return `<button class="nav sub ${U.sec==='cat'&&U.cat===c.id?'on':''}" data-c="${c.id}"><span>${esc(c.name)}</span><small>${ids.length}</small></button><div class="nest">${linkedList(ids.map(i=>S.boards[i]),nb)}</div>`};
     body=`<div class="grp"><h4>Templates</h4>${CATEGORIES.map(cat).join('')}</div>
-    <div class="grp"><h4>Library</h4><button class="nav sub ${U.sec==='moves'?'on':''}" data-m="1"><span>Gimbal moves</span><small>${MOVES.filter(m=>m.id!==0&&m.id!==14).length}</small></button><a class="nav sub" href="https://claude.ai/artifact/TwueZe6UMqah1n2FevAAqq" target="_blank" rel="noopener" style="text-decoration:none;min-height:40px"><span>13 Shots (910)</span><small>13 ↗</small></a></div>`;
+    <div class="grp"><h4>Library</h4><button class="nav sub ${U.sec==='moves'?'on':''}" data-m="1"><span>Gimbal moves</span><small>${MOVES.filter(m=>m.id!==0&&m.id!==14).length}</small></button></div>`;
   }else{
     const lab=AREAS.find(x=>x[0]===a)[1],one=AREA_ONE[a],fs=foldersIn(a),cur=S.boards[U.board];
     body=`<div class="grp"><h4>${lab}</h4><button class="nav sub ${U.sec==='area'?'on':''}" data-al="1"><span>All ${lab.toLowerCase()}</span><small>${fs.length}</small></button>
     ${fs.map(f=>{const here=U.sec==='board'&&cur&&(folderOf(cur)||cur.id)===f.id;return `<button class="nav sub fold" data-fold="${f.id}"><span>${here?'▾':'▸'} ${esc(f.name)}</span><small>${f.boards.length}</small></button><div class="nest">${linkedList(f.boards,b=>`<button class="nav ${U.sec==='board'&&U.board===b.id&&!U.sbs?'on':''}" data-b="${b.id}"><span>${esc(verName(b))}</span><small>${b.shots.filter(s=>!s.hidden).length}</small></button>`)}${f.boards.length>1?`<button class="nav ${here&&U.sbs?'on':''}" data-sbsf="${f.boards[0].id}"><span>Side by side</span></button>`:''}</div>`}).join('')}
     <button class="nav newf" data-newf="1"><span>+ New ${one}</span></button></div>`;
   }
+  body+=`<div class="grp"><h4>910 Academy</h4><button class="nav sub ${U.sec==='s910'?'on':''}" data-s910="1"><span>13 Shots</span><small>${SHOTS910.length}</small></button></div>`;
   $('rail').innerHTML=`<div class="toprow"><div class="logo">Storyboard Studio<span>Toronto Property Media</span></div><button class="updbtn${UPD.ready?' ready':''}" id="updBtn" title="Load the newest version">${UPD.ready?'⬆ New version: tap to update':'↻ Update'}</button></div>${seg}${body}
   <div class="save" id="saveNote">${db?'Saved online. Phone and Macs match.':'Saved on this computer'}</div>`;
   const r=$('rail');const ub=$('updBtn');if(ub)ub.onclick=doUpdate;
@@ -166,6 +167,7 @@ function renderRail(){
   r.querySelectorAll('[data-sbsf]').forEach(e=>e.onclick=()=>{U.sec='board';U.board=e.dataset.sbsf;U.sbs=true;U.shot=null;render()});
   const al=r.querySelector('[data-al]');if(al)al.onclick=()=>{U.sec='area';U.shot=null;render()};
   const nf=r.querySelector('[data-newf]');if(nf)nf.onclick=()=>{U.sec='area';U.newF=true;U.shot=null;render();const i=$('fName');if(i)i.focus()};
+  const m9=r.querySelector('[data-s910]');if(m9)m9.onclick=()=>{if(U.sec==='board'&&areaOf(B())!=='templates')U.to910=U.board;U.sec='s910';U.shot=null;render();scrollTo(0,0)};
   const mm=r.querySelector('[data-m]');if(mm)mm.onclick=()=>{U.sec='moves';U.shot=null;render()};
 }
 /* New board / new folder: pick a template and what to make (Reel, Virtual Tour or Both, linked). */
@@ -227,8 +229,9 @@ function purgeGone(){(S.meta.gone||[]).forEach(id=>{delete S.boards[id]});S.orde
 function render(){renderRail();renderMain();renderInsp();try{lsWrite()}catch(e){}}
 function renderMain(){
   gid=0;
-  const wide=U.sec==='area'||(U.sec==='board'&&(B().aspect==='16/9'||(U.sbs&&folderOf(B()))));$('main').classList.toggle('wide',wide);$('insp').classList.toggle('wide',wide);
+  const wide=U.sec==='area'||U.sec==='s910'||(U.sec==='board'&&(B().aspect==='16/9'||(U.sbs&&folderOf(B()))));$('main').classList.toggle('wide',wide);$('insp').classList.toggle('wide',wide);
   if(U.sec==='moves')return renderMoves();
+  if(U.sec==='s910')return render910();
   if(U.sec==='cat')return renderCat();
   if(U.sec==='area')return renderArea();
   const b=B();
@@ -236,7 +239,7 @@ function renderMain(){
   $('main').innerHTML=`<div class="head"><div><h1 id="bName" title="Tap to rename this board" style="cursor:text">${esc(b.name)} <span style="font-size:.55em;opacity:.45;font-weight:400">✎ rename</span></h1><div class="sub">${folderOf(b)?esc(AREAS.find(x=>x[0]===areaOf(b))[1])+' › '+esc(fnameOf(b))+' · ':''}${esc(b.sub||'')} · ${esc(b.status||'')}</div></div>
     <div class="acts">${tplBtn(b)}${!folderOf(b)&&!SEED_BOARDS.some(x=>x.id===b.id)?`<button class="btn" id="rmV" data-lab="Delete board">Delete board</button>`:''}<button class="btn" id="addV">Add version</button><button class="btn" id="dupB">Duplicate board</button><button class="btn pri" id="addS">Add shot</button></div></div>
   ${versionBar(b)}${U.addPick?pickHTML(b):''}${sbs?'':`<div class="tabs" role="tablist">${VIEWS.map(([k,n])=>`<button class="tab ${U.view===k?'on':''}" role="tab" aria-selected="${U.view===k}" data-v="${k}">${n}</button>`).join('')}</div>`}${v}`;
-  wireMain(b);if(U.view==='script'&&!sbs)wireScript(b);if(U.view==='tale'&&!sbs)wireTale(b);
+  wireMain(b);watchClips();if(U.view==='script'&&!sbs)wireScript(b);if(U.view==='tale'&&!sbs)wireTale(b);
 }
 function siblings(b){return b.family?S.order.map(i=>S.boards[i]).filter(x=>x&&x.family===b.family&&x.id!==b.id):[]}
 function versionBar(b){
@@ -308,13 +311,13 @@ function birdView(b){
   </div></div>
   ${(b.flags||[]).length?`<div class="sect">Notes to check</div>${flagsHTML(b)}`:''}`;
 }
-function allTabs(b){const a=U.allTab[b.id]??'frame';return `<div class="alltabs"><span class="seglab">Show all</span><div class="seg2">${[['frame','Frame'],['hero','Hero'],['gimbal','Gimbal']].map(([k,l])=>`<button data-all="${k}" class="${a===k?'on':''}">${l}</button>`).join('')}</div></div>`}
+function allTabs(b){const a=U.allTab[b.id]??(b.fill?'hero':'frame');return `<div class="alltabs"><span class="seglab">Show all</span><div class="seg2">${[['frame','Frame'],['hero','Hero'],['gimbal','Gimbal']].map(([k,l])=>`<button data-all="${k}" class="${a===k?'on':''}">${l}</button>`).join('')}</div></div>`}
 function storyView(b){
   const runs=comboRuns(b),pos={};runs.forEach(r=>r.shots.forEach((s,i)=>pos[s.id]={k:r.key,i:i+1,n:r.shots.length}));
   const hc=b.shots.filter(s=>s.hidden).length;let vn=0;
-  return `${legend(b)}${allTabs(b)}${hc?`<label class="showhid"><input type="checkbox" id="showHid" ${U.showHid?'checked':''}> Show hidden shots (${hc})</label>`:''}<div class="board" id="boardGrid">${b.shots.map((s,i)=>{
+  return `${legend(b)}${allTabs(b)}${hc?`<label class="showhid"><input type="checkbox" id="showHid" ${U.showHid?'checked':''}> Show hidden shots (${hc})</label>`:''}<div class="board${b.fill?' fillv':''}" id="boardGrid">${b.shots.map((s,i)=>{
     if(s.hidden&&!U.showHid)return '';const no=s.hidden?'':++vn;
-    const k=KINDS[s.kind],m=moveOf(s.move),tab=U.ctab[s.id]||'frame',p=pos[s.id];
+    const k=KINDS[s.kind],m=moveOf(s.move),tab=U.ctab[s.id]||(b.fill&&heroSrc(s)?'hero':'frame'),p=pos[s.id];
     const line=esc(s.script||s.title||s.gfx||'').replace(/\[[^\]]*\]/g,x=>`<mark>${x}</mark>`);
     return `<article class="card ${U.shot===s.id?'sel':''}${s.hidden?' hid':''}${p?' inc'+(p.i===1?' cfirst':'')+(p.i===p.n?' clast':''):''}" ${p?`style="--cc:${comboColor(p.k)}"`:''} draggable="true" data-s="${s.id}">
       <div class="top" style="background:${k.c}"><span class="badge">${s.roll==='G'?'GFX':s.roll+'-ROLL'}</span><span>${s.hidden?'HIDDEN':'#'+no}</span>${tagHTML(s)}${s.ask?'<span class="badge" style="background:var(--gold);color:#17120a">NOTE</span>':''}<span class="r">${s.dur}s</span></div>
@@ -373,7 +376,7 @@ function toggleCombo(b,id){const i=b.shots.findIndex(x=>x.id===id),s=b.shots[i];
   b.combos[k]=b.combos[k]||newComboInfo()}
 function undoCombo(b,id){const i=b.shots.findIndex(x=>x.id===id);if(i<0||!b.shots[i].combo)return;const k=b.shots[i].combo;let a=i,z=i;while(a>0&&b.shots[a-1].combo===k)a--;while(z<b.shots.length-1&&b.shots[z+1].combo===k)z++;for(let j=a;j<=z;j++){delete b.shots[j].combo;delete b.shots[j].link}if(a>0&&b.shots[a-1].combo)delete b.shots[a-1].link}
 function moveBig(m,s){return `<div class="mvbig"><span class="mvn">${esc(m.name)}</span><span class="mvd">${dots(s.hard||1)}</span></div>`}
-function shootCardHTML(su,s,n,pos){const bb=su.board,m=moveOf(s.move),k=KINDS[s.kind],tab=U.ctab[s.id]||'frame',p=pos[s.id];
+function shootCardHTML(su,s,n,pos){const bb=su.board,m=moveOf(s.move),k=KINDS[s.kind],tab=U.ctab[s.id]||(b.fill&&heroSrc(s)?'hero':'frame'),p=pos[s.id];
   return `<article class="card shootcard ${s.got?'got':''} ${U.shot===s.id?'sel':''}" data-s="${s.id}">
     <div class="top" style="background:${k.c}"><span class="badge">${esc(k.label)}</span><span>Shoot ${n}</span>${tagHTML(s)}<span class="r">#${num(bb,s)} · ${s.dur}s</span></div>
     ${p?`<div class="cband"><span>COMBO ${esc(p.k)}</span><button class="cundo" data-cundo="${bb.id}|${s.id}">Undo combo</button><span>clip ${p.i} of ${p.n}</span></div>`:''}
@@ -524,7 +527,7 @@ function wireScript(b){const m=$('main');
 
 /* ---------- wiring ---------- */
 function hover(){document.querySelectorAll('video[data-hv]').forEach(v=>{v.onmouseenter=()=>v.play().catch(()=>{});v.onmouseleave=()=>v.pause();v.onclick=()=>v.paused?v.play().catch(()=>{}):v.pause()})}
-function open(id){U.shot=id;U.itab='frame';renderInsp();document.querySelectorAll('.sel').forEach(e=>e.classList.remove('sel'));document.querySelectorAll(`[data-s="${id}"]`).forEach(e=>e.classList.add('sel'))}
+function open(id){U.shot=id;const os=shotById(B(),id);U.itab=B().fill&&os&&heroSrc(os)?'hero':'frame';renderInsp();document.querySelectorAll('.sel').forEach(e=>e.classList.remove('sel'));document.querySelectorAll(`[data-s="${id}"]`).forEach(e=>e.classList.add('sel'))}
 function wireMain(b){
   const m=$('main');
   m.querySelectorAll('[data-v]').forEach(e=>e.onclick=()=>{U.view=e.dataset.v;renderMain();lsWrite()});
@@ -593,6 +596,7 @@ function renderInsp(){
   el.innerHTML=`<div class="ih"><h2>Shot ${i+1}</h2><button class="x" id="prevS" aria-label="Previous shot">←</button><button class="x" style="margin-left:0" id="nextS" aria-label="Next shot">→</button><button class="x" id="closeI">Close</button></div>
   <div class="vtabs"><button class="${tab==='frame'?'on':''}" data-it="frame">Frame</button><button class="${tab==='hero'?'on':''}" data-it="hero" ${heroSrc(s)?'':'disabled'}>Hero moment</button><button class="${tab==='gimbal'?'on':''}" data-it="gimbal" ${gimbalSrc(s)?'':'disabled'}>Gimbal move</button></div>
   <div class="three"><div>${frameHTML(s,tab)}</div><div class="side">${side}</div></div>
+  ${s.kind==='agent'?'':`<div class="swap"><b>Swap the move</b><p>Tap one to change this shot and its clip.</p>${['wide','detail'].map(t=>`<span class="swl ${t}">${t==='wide'?'Wide':'Detail · 50mm'}</span><div class="swg">${SHOTS910.filter(x=>x[2]===t).map(([id,n])=>`<button class="${s.move==id?'on':''}" data-swap="${id}" aria-pressed="${s.move==id}"><img src="img/s910-${String(id).padStart(2,'0')}.jpg" alt="">${esc(n)}</button>`).join('')}</div>`).join('')}</div>`}
   ${assets?`<div class="up">${['frame','hero','gimbal'].map(k=>`<label class="btn">Upload ${k}<input type="file" accept="${k==='frame'?'image/*':'video/*,image/gif'}" data-up2="${k}"></label>`).join('')}</div>`:''}
   <label class="fld note4"><span>Note for Claude</span><textarea data-f="ask" placeholder="Type a change for this shot, then tell Claude to check your notes.">${esc(s.ask)}</textarea></label>
   <label class="fld"><span>Script line</span><textarea data-f="script">${esc(s.script)}</textarea></label>
@@ -612,25 +616,51 @@ function renderInsp(){
   let t;
   el.querySelectorAll('[data-f]').forEach(e=>{e.oninput=()=>{const k=e.dataset.f;s[k]=e.type==='number'||k==='move'||k==='hard'?+e.value:e.value;syncShot(b,s,k);touch(b);clearTimeout(t);t=setTimeout(renderMain,250)};if(e.tagName==='SELECT')e.onchange=()=>{e.oninput();renderInsp()}});
   el.querySelectorAll('[data-up2]').forEach(e=>e.onchange=async()=>{const f=e.files[0];if(!f)return;toast('Uploading…');try{const r=await assets.upload(f);s.media=s.media||{};s.media[e.dataset.up2]={id:r.id,url:r.url};touch(b);render();toast('Uploaded')}catch(x){toast('Upload failed. Files must be under 20 MB.')}});
+  el.querySelectorAll('[data-swap]').forEach(e=>e.onclick=()=>{const id=+e.dataset.swap,x=SHOTS910.find(y=>y[0]===id),det=x[2]==='detail';
+    s.move=id;s.hard=moveOf(id).hard;s.kind=det?'closeup':'wide';s.lens=det?'50mm':'12mm';if(s.media)delete s.media.hero;['move','hard','kind','lens'].forEach(k=>syncShot(b,s,k));
+    U.ctab[s.id]='hero';U.itab='hero';touch(b);renderMain();renderInsp();toast(`Shot ${i+1} is now ${x[1]}`)});
   const so=$('soloS');if(so)so.onchange=()=>{s.solo=so.checked;touch(b)};
   $('linkN').onclick=()=>{const n=b.shots[i+1];if(!n)return toast('This is the last shot');if(combosNext(b,i)){delete n.combo;delete s.link}else{const k=s.combo||nextCombo(b);s.combo=k;n.combo=k;b.combos[k]=b.combos[k]||{name:'New combo',why:'',handoff:'Match speed and direction across the cut.',drill:['Rehearse the move','Shoot each clip with 2s of room at both ends','Check the handoff on the monitor'],checks:[]}}touch(b);render()};
   $('dupS').onclick=()=>{const c=clone(s);c.id='s'+Math.random().toString(36).slice(2,9);c.got=false;b.shots.splice(i+1,0,c);touch(b);renderMain();open(c.id)};
   let armed=false;$('delS').onclick=e=>{if(!armed){armed=true;e.target.textContent='Tap again to delete';return}b.shots.splice(i,1);U.shot=null;touch(b);render()};
 }
+/* ---------- 13 Shots (910) ---------- */
+function shot910(id){const x=SHOTS910.find(y=>y[0]===id),det=x[2]==='detail',m=moveOf(id);return {id:rid(),roll:'B',kind:det?'closeup':'wide',beat:'New',loc:'Location',pos:x[1],title:x[1],dur:det?2:1.5,move:id,hard:m.hard,lens:det?'50mm':'12mm',fps:det?60:30,script:'',gfx:'',broll:'',f:{img:'img/s910-'+String(id).padStart(2,'0')+'.jpg'}}}
+function render910(){
+  const opts=S.order.map(i=>S.boards[i]).filter(Boolean),cur=S.boards[U.to910]?U.to910:(S.boards.main123?'main123':U.board);U.to910=cur;
+  const grp=t=>`<section class="b910 ${t}"><h2>${t==='wide'?'Wide shots':'Detail shots · 50mm'}</h2><div class="g910">${SHOTS910.filter(x=>x[2]===t).map(([id,n])=>{const m=moveOf(id);return `<article><video src="${esc(m.res)}" poster="img/s910-${String(id).padStart(2,'0')}.jpg" muted loop playsinline preload="none" class="ct"></video><div><h3>${id}. ${esc(n)}</h3>${m.name!==n?`<p>Also called: ${esc(m.name)}</p>`:''}<p>${esc(m.tech)}</p><div class="r910">${m.op?`<button class="btn" data-how="${id}">How to do it</button>`:''}<button class="btn pri" data-add9="${id}">Add to reel</button></div></div></article>`}).join('')}</div></section>`;
+  $('main').innerHTML=`<div class="head"><div><h1>13 Shots</h1><div class="sub">What each 910 move looks like. Pick a board, then tap Add to reel.</div></div></div>
+  <div class="to910"><label class="fld"><span>Add to</span><select id="to910">${AREAS.map(([k,n])=>{const o=opts.filter(b=>areaOf(b)===k);return o.length?`<optgroup label="${n}">${o.map(b=>`<option value="${b.id}" ${b.id===cur?'selected':''}>${esc(folderOf(b)?fnameOf(b)+' · '+verName(b):b.name)}</option>`).join('')}</optgroup>`:''}).join('')}</select></label><button class="btn" id="go910">Open that board</button></div>${grp('wide')}${grp('detail')}`;
+  const m=$('main');$('to910').onchange=e=>{U.to910=e.target.value};
+  $('go910').onclick=()=>{U.sec='board';U.board=U.to910;U.area=areaOf(B());U.view='story';U.shot=null;U.sbs=false;render();scrollTo(0,0)};
+  m.querySelectorAll('[data-how]').forEach(e=>e.onclick=()=>{const v=e.closest('article').querySelector('video'),x=moveOf(e.dataset.how),on=e.textContent==='How to do it';e.textContent=on?'See the shot':'How to do it';v.src=on?x.op:x.res;v.play().catch(()=>{})});
+  m.querySelectorAll('[data-add9]').forEach(e=>e.onclick=()=>{const b=S.boards[U.to910];if(!b)return;const s=shot910(+e.dataset.add9);s.lid=s.id;b.shots.push(s);
+    if(b.family&&b.linked!==false)siblings(b).forEach(x=>{if(x.linked===false)return;const c=clone(s);c.id=rid();x.shots.push(c);touch(x)});
+    touch(b);toast(`${s.title} added to ${b.name} as shot ${b.shots.length}`)});
+  watchClips();
+}
+/* clips only play while they are on screen */
+let clipObs=null;
+function watchClips(){if(clipObs)clipObs.disconnect();if(!('IntersectionObserver' in window))return;const still=matchMedia('(prefers-reduced-motion:reduce)').matches;
+  clipObs=new IntersectionObserver(q=>q.forEach(x=>{if(x.isIntersecting&&!still)x.target.play().catch(()=>{});else x.target.pause()}),{threshold:.2});document.querySelectorAll('#main video.ct').forEach(v=>clipObs.observe(v))}
+/* direct links: #13-shots and #123-main */
+function goHash(){const h=location.hash.slice(1);if(h==='13-shots'){U.sec='s910';U.shot=null}else if(h==='123-main'&&S.boards.main123){U.sec='board';U.board='main123';U.area='properties';U.view='story';U.shot=null;U.sbs=false}else return false;return true}
+addEventListener('hashchange',()=>{if(goHash())render()});
 /* ---------- preset shot picker (Add shot) ---------- */
 const PRESETS=(()=>{const seen=new Set(),out=[];if(typeof SEED_BOARDS==='undefined')return out;
   ['tour','reel','condo'].forEach(id=>{const t=SEED_BOARDS.find(x=>x.id===id);if(!t)return;t.shots.forEach(s=>{if(s.hidden)return;const name=(s.title||s.pos||'').trim(),k=name.toLowerCase();if(!name||seen.has(k))return;seen.add(k);out.push({key:'p'+out.length,name,from:t.name,s:clone(s)})})});
+  SHOTS910.forEach(([id,n,t])=>out.push({key:'n'+id,name:n,from:t==='detail'?'Detail':'Wide',grp:'13 Shots (910)',s:shot910(id)}));
   if(typeof PRESET_EXTRA!=='undefined')PRESET_EXTRA.forEach(x=>{if(seen.has(x.name.toLowerCase()))return;seen.add(x.name.toLowerCase());out.push({key:'p'+out.length,name:x.name,from:x.from,s:clone(x.s)})});return out})();
 function presetArea(s){if(s.kind==='drone')return 'Drone';if(['twilight','staging','aieffect'].includes(s.kind))return 'Specialty';if(s.kind==='agent')return 'Agent';const l=(s.loc||'').toLowerCase(),n=(s.title||s.pos||'').toLowerCase();
   if(/kitchen|rapid push|hurley|island|faucet/.test(n))return 'Kitchen';if(/dining/.test(n))return 'Dining';if(/family|living|fireplace|feature wall/.test(n))return 'Family & living';
   if(/master|en ?suite|bedroom|bath|vanity|closet/.test(n))return 'Bedrooms & baths';if(/basement|rec|bar|gym|theat/.test(n)||/basement|lower/.test(l))return 'Basement';
   if(/exterior|outside|backyard|yard|front|porch|garage|pool/.test(l+' '+n))return 'Exterior';if(/foyer|entrance|stair|hall/.test(n))return 'Foyer & stairs';if(/suite/.test(l))return 'Bedrooms & baths';if(/main/.test(l))return 'Main floor';return 'Other'}
-const PICK_ORDER=['Drone','Exterior','Foyer & stairs','Kitchen','Dining','Family & living','Main floor','Bedrooms & baths','Basement','Other','Specialty','Agent'];
+const PICK_ORDER=['13 Shots (910)','Drone','Exterior','Foyer & stairs','Kitchen','Dining','Family & living','Main floor','Bedrooms & baths','Basement','Other','Specialty','Agent'];
 function pickHTML(b){const q=(U.pickQ||'').toLowerCase().trim(),groups={};
-  PRESETS.forEach(p=>{const m=moveOf(p.s.move),hay=(p.name+' '+m.name+' '+(p.s.loc||'')+' '+(p.s.lens||'')+' '+KINDS[p.s.kind].label).toLowerCase();if(q&&!q.split(/\s+/).every(w=>hay.includes(w)))return;(groups[presetArea(p.s)]=groups[presetArea(p.s)]||[]).push(p)});
+  PRESETS.forEach(p=>{const m=moveOf(p.s.move),hay=(p.name+' '+m.name+' '+(p.s.loc||'')+' '+(p.s.lens||'')+' '+KINDS[p.s.kind].label).toLowerCase();if(q&&!q.split(/\s+/).every(w=>hay.includes(w)))return;{const g=p.grp||presetArea(p.s);(groups[g]=groups[g]||[]).push(p)}});
   const ai=b.shots.findIndex(x=>x.id===U.shot),where=ai>=0?`after shot #${ai+1} (${esc(b.shots[ai].title||b.shots[ai].pos||'selected')})`:'at the end';
   const item=p=>{const s=p.s,m=moveOf(s.move),n=b.shots.filter(x=>(x.title||x.pos)===p.name).length;return `<button class="pki" data-pk="${p.key}" title="Add ${esc(p.name)}"><span class="pkbar" style="background:${KINDS[s.kind].c}"></span>${s.f&&s.f.img?`<img src="${esc(s.f.img)}" alt="" loading="lazy">`:'<span class="pknoimg"></span>'}<span class="pkt"><b>${esc(p.name)}</b><small>${esc(m.name)} · ${esc(s.lens||'')} · ${s.dur}s${/Virtual Tour/.test(p.from)?'':' · '+esc(p.from.replace(/^Standard /,''))}</small>${n?`<em>on this board ×${n}</em>`:''}</span></button>`};
-  const gs=PICK_ORDER.filter(g=>groups[g]).map(g=>`<details class="pg" data-pg="${g}" ${q||(U.pickGrp||{})[g]?'open':''}><summary>${esc(g)} <small>${groups[g].length}</small><span class="car">▾</span></summary><div class="pgrid">${groups[g].map(item).join('')}</div></details>`).join('');
+  const gs=PICK_ORDER.filter(g=>groups[g]).map(g=>`<details class="pg" data-pg="${g}" ${q||(U.pickGrp||{'13 Shots (910)':1})[g]?'open':''}><summary>${esc(g)} <small>${groups[g].length}</small><span class="car">▾</span></summary><div class="pgrid">${groups[g].map(item).join('')}</div></details>`).join('');
   return `<div class="pick" id="pick"><div class="pickhd"><b>Add a shot</b><input id="pickQ" type="search" placeholder="Search presets: kitchen, orbit, drone…" value="${esc(U.pickQ||'')}"><button class="btn" id="pickC">+ Custom shot</button><button class="btn" id="pickX">Close</button></div>
   <div class="pickinfo">Preset shots come ready with the move, lens, length and image. New shots go ${where}. Tap a shot on the board first to choose where.</div>
   ${gs||'<div class="empty">No preset matches. Try another word, or add a Custom shot.</div>'}</div>`}
@@ -638,7 +668,7 @@ function wirePick(b,add){const pk=$('pick');if(!pk)return;
   $('pickX').onclick=()=>{U.addPick=false;renderMain()};
   $('pickC').onclick=()=>{const s=add();toast('Custom shot added. Fill it in on the right.')};
   const q=$('pickQ');let tm;q.oninput=()=>{clearTimeout(tm);tm=setTimeout(()=>{U.pickQ=q.value;const pos=q.selectionStart;renderMain();const n=$('pickQ');if(n){n.focus();n.setSelectionRange(pos,pos)}},180)};
-  pk.querySelectorAll('details.pg').forEach(d=>d.ontoggle=()=>{U.pickGrp=U.pickGrp||{};U.pickGrp[d.dataset.pg]=d.open});
+  pk.querySelectorAll('details.pg').forEach(d=>d.ontoggle=()=>{U.pickGrp=U.pickGrp||{'13 Shots (910)':1};U.pickGrp[d.dataset.pg]=d.open});
   pk.querySelectorAll('[data-pk]').forEach(e=>e.onclick=()=>{const p=PRESETS.find(x=>x.key===e.dataset.pk);if(!p)return;const s=clone(p.s);
     ['combo','link','hidden','got','ask','swapped','solo','extra','lid','media'].forEach(k=>delete s[k]);s.id='s'+Math.random().toString(36).slice(2,9);s.preset=p.name;
     add(s);toast(`Added ${p.name} as shot #${b.shots.findIndex(x=>x.id===s.id)+1}`)})}
@@ -652,7 +682,7 @@ const nextCombo=b=>'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').find(l=>!b.shots.some(
 function toast(t){const e=$('toast');e.textContent=t;e.hidden=false;clearTimeout(e._t);e._t=setTimeout(()=>e.hidden=true,t.length>60?4500:2200)}
 addEventListener('keydown',e=>{if(e.key==='Escape'&&U.shot){U.shot=null;renderInsp()}});
 
-lsRead();purgeGone();U.area=areaOf(B()||{});Object.values(S.boards).forEach(b=>ensureBase(b,dirtyAll.has(b.id)));let autoUp=0;Object.values(S.boards).forEach(b=>{const d=tplDiff(b);if(d&&d.n)autoUp+=applyTpl(b)});render();if(autoUp)toast(`Template updates added to ${autoUp} ${autoUp===1?'shot':'shots'}. Your combos, hidden shots and order are kept.`);connect();
+lsRead();purgeGone();U.area=areaOf(B()||{});Object.values(S.boards).forEach(b=>ensureBase(b,dirtyAll.has(b.id)));let autoUp=0;Object.values(S.boards).forEach(b=>{const d=tplDiff(b);if(d&&d.n)autoUp+=applyTpl(b)});const viaLink=goHash();render();if(viaLink&&innerWidth<=820)setTimeout(()=>$('main').scrollIntoView(),60);if(autoUp)toast(`Template updates added to ${autoUp} ${autoUp===1?'shot':'shots'}. Your combos, hidden shots and order are kept.`);connect();
 
 /* ---------- Update button (Nov 8): always at the top; turns gold when a newer version is live ---------- */
 async function latestVersion(){try{const r=await fetch('index.html?u='+Date.now(),{cache:'no-store'});if(!r.ok)return '';const t=await r.text();const m=t.match(/app\.js\?v=([^"&]+)/);return m?m[1]:''}catch(e){return ''}}

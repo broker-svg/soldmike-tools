@@ -547,3 +547,51 @@ board('model4','Model 4 · Staged, no agent','Kelsie-style reel · furnished hom
 ['Drone pull-out','drone','Close',DRN,2.5,19,'Drone','sb-closing-v.jpg','Rise & Reveal or Drone Zoom Out.']
 ]));
 })();
+
+/* ---------- 13 Shots (910 Academy) + 123 Main St reel (Dec 29 2026) ---------- */
+/* ids match MOVES 1-13. [move id, 910 name, wide|detail] */
+const SHOTS910=[[1,'Straight Push','wide'],[2,'Straight Push Curve','wide'],[3,'Orbit','wide'],[4,'Yee Haw Drop','wide'],[5,'FPV','wide'],[6,'Tilt and Rise','wide'],[7,'Straight Push and Rise','wide'],[8,'Tripod Shot','wide'],[9,'Orbiting Detail','detail'],[10,'Cowboy Rise','detail'],[11,'Slider Shot','detail'],[12,'PTF Orbit','detail'],[13,'Top-Down Detail','detail']];
+(function(){const set=(id,o)=>{const m=MOVES.find(x=>x.id===id);Object.keys(o).forEach(k=>{if(!m[k])m[k]=o[k]})};
+set(3,{op:'clips/03_orbit_operator.mp4'});set(4,{res:'clips/04_yeehaw_drop_clean.mp4'});set(7,{res:'clips/07_push_rise_clean.mp4'});set(8,{res:'clips/08_tripod_clean.mp4'});set(13,{res:'clips/13_top_down_clean.mp4'})})();
+(function(){
+const E='Exterior · Sony',D='Exterior · Drone',M='Interior · Main',U='Interior · Second',G='Inside or out',w='12mm',d='50mm';
+/* title, kind, beat, loc, seconds, move, lens, image, combo */
+const rows=[
+['Agent opens','agent','Agent',G,5,0,'24mm','m2'],
+['Drone orbit push','drone','Combo',D,1.5,14,'Drone','sb-drone-open-v','A'],
+['Exterior','wide','Combo',E,2.5,1,w,'sb-money-front-v','A'],
+['Living room','wide','Combo',M,2.5,2,w,'sb-family-v','A'],
+['Kitchen','wide','Combo',M,2,3,w,'sb-kitchen-orbit-v','A'],
+['Master','wide','Combo',U,2,3,w,'sb-master-v','A'],
+['Ensuite','wide','Combo',U,1.5,1,w,'sb-ensuite-v','A'],
+['Agent middle','agent','Agent',G,5,0,'24mm','m2'],
+['Exterior 1','wide','Regular shots',E,1.5,7,w,'sb-money-front-v'],
+['Exterior 2','wide','Regular shots',E,1,3,w,'sb-entrance-v'],
+['Exterior detail','closeup','Regular shots',E,2,10,d,'sb-ext-close-v'],
+['Living room wide','wide','Regular shots',M,2.5,1,w,'sb-family-v'],
+['Living room detail','closeup','Regular shots',M,2,9,d,'sb-close-v'],
+['Kitchen 1','wide','Regular shots',M,1.5,4,w,'sb-kitchen-wide-v'],
+['Kitchen 2','wide','Regular shots',M,1.5,1,w,'sb-kitchen-wide-v'],
+['Kitchen detail 1','closeup','Regular shots',M,2,13,d,'sb-kitchen-close-v'],
+['Kitchen detail 2','closeup','Regular shots',M,2,12,d,'sb-faucet-v'],
+['Master still','wide','Regular shots',U,1.5,8,w,'sb-master-v'],
+['Master detail','closeup','Regular shots',U,2,11,d,'sb-master-close-v'],
+['Ensuite detail','closeup','Regular shots',U,2,9,d,'sb-ensuite-close-v'],
+['Foyer','wide','Pace up',M,1,6,w,'sb-foyer-v'],
+['Staircase','wide','Pace up',M,1,7,w,'sb-stairs-v'],
+['Dining room','wide','Pace up',M,1,1,w,'sb-dining-push-v'],
+['Den','wide','Pace up',M,1,1,w,'sb-fpv-v'],
+['Bedroom 2','wide','Pace up',U,1,1,w,'sb-bedroom-push-v'],
+['Bedroom 3','wide','Pace up',U,1,1,w,'sb-bedroom-curve-v'],
+['Bathroom','wide','Pace up',U,1,1,w,'sb-vanity-v'],
+['Backyard','wide','Pace up',E,1,7,w,'sb-backyard-v'],
+['Drone push','drone','Pace up',D,1,14,'Drone','sb-birdseye-v'],
+['Agent closes','agent','Agent',G,5,0,'24mm','m2'],
+['Drone orbit','drone','Ending',D,1.5,14,'Drone','sb-drone360-v'],
+['Drone pull away','drone','Ending',D,1,21,'Drone','sb-closing-v']];
+const shots=rows.map((r,i)=>{const [title,kind,beat,loc,dur,move,lens,img,combo]=r,id='ms'+(i+1),a=kind==='agent',mv=MOVES.find(x=>x.id===move)||{hard:1};
+const s={id,lid:id,roll:a?'A':'B',kind,beat,loc,pos:title,title,dur,move,hard:mv.hard,lens,fps:combo||kind==='closeup'?60:30,script:'',gfx:'',broll:'',f:{img:'img/'+img+'.jpg'}};if(combo){s.combo=combo;s.ramp=true}return s});
+SEED_BOARDS.push({id:'main123',area:'properties',folder:'main123',fname:'123 Main St',cat:'',fill:true,version:'Reel',name:'123 Main St · Reel',sub:'60-second listing reel · sample property',status:'Draft',target:60,outfit:'',
+flags:['Sample property to test the 60-second reel. Clips show the move, not this house.','Cowboy Rise and PTF Orbit moved to detail shots. Exterior 1 is now Straight Push and Rise, Exterior 2 is Orbit.','The drone orbit push, drone push and drone orbit have no clip yet, so they show a picture.','Rises at 1 second may feel rushed. Speed ramp them or give them 2 seconds.'],
+kit:'Sony A7S III · DJI RS 4 · 12mm + 50mm · DJI Mavic 3 · wireless mic for the agent',
+combos:{A:{name:'The combo: drone to ensuite',why:'Six speed-ramped shots that show the whole house right after the agent opens.',handoff:'Leave each shot moving the same way and speed the next one starts. Orbit the kitchen and master in the same direction.',drill:['Plan the path before you roll','Shoot the whole combo 2 or 3 times','Roll 6 seconds or more on every ramp'],checks:[]}},shots})})();
