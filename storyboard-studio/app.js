@@ -148,7 +148,7 @@ function renderRail(){
     const nb=b=>`<button class="nav ${U.sec==='board'&&U.board===b.id?'on':''}" data-b="${b.id}"><span>${esc(b.name)}</span><small>${b.shots.filter(s=>!s.hidden).length}</small></button>`;
     const cat=c=>{const ids=boardsIn(c.id);return `<button class="nav sub ${U.sec==='cat'&&U.cat===c.id?'on':''}" data-c="${c.id}"><span>${esc(c.name)}</span><small>${ids.length}</small></button><div class="nest">${linkedList(ids.map(i=>S.boards[i]),nb)}</div>`};
     body=`<div class="grp"><h4>Templates</h4>${CATEGORIES.map(cat).join('')}</div>
-    <div class="grp"><h4>Library</h4><button class="nav sub ${U.sec==='moves'?'on':''}" data-m="1"><span>Gimbal moves</span><small>${MOVES.filter(m=>m.id!==0&&m.id!==14).length}</small></button></div>`;
+    <div class="grp"><h4>Library</h4><button class="nav sub ${U.sec==='moves'?'on':''}" data-m="1"><span>Gimbal moves</span><small>${MOVES.filter(m=>m.id!==0&&m.id!==14).length}</small></button><a class="nav sub" href="https://claude.ai/artifact/TwueZe6UMqah1n2FevAAqq" target="_blank" rel="noopener" style="text-decoration:none;min-height:40px"><span>13 Shots (910)</span><small>13 ↗</small></a></div>`;
   }else{
     const lab=AREAS.find(x=>x[0]===a)[1],one=AREA_ONE[a],fs=foldersIn(a),cur=S.boards[U.board];
     body=`<div class="grp"><h4>${lab}</h4><button class="nav sub ${U.sec==='area'?'on':''}" data-al="1"><span>All ${lab.toLowerCase()}</span><small>${fs.length}</small></button>
