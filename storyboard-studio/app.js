@@ -8,7 +8,7 @@ const moveOf=id=>MOVES.find(m=>m.id==id)||MOVES[0];
 const LS='storyboardStudio.v1';
 const UPD={ready:false,mine:(()=>{const e=document.querySelector('script[src*="app.js"]');const m=e&&e.getAttribute('src').match(/v=([^&]+)/);return m?m[1]:''})()};
 const LINKED=['script','gfx','broll','loc','pos','move','hard','lens','fps','kind','roll','beat','notes'];
-const VIEWS=[['bird',"Bird's-eye"],['story','Storyboard'],['list','Shot List'],['shoot','Shoot Order'],['build','Combos & Hard Moves'],['tale','Story'],['script','Script']];
+const VIEWS=[['bird',"Bird's-eye"],['story','Storyboard'],['day','Shoot Day'],['list','Shot List'],['shoot','Shoot Order'],['build','Combos & Hard Moves'],['tale','Story'],['script','Script']];
 
 const S={boards:{},meta:clone(SEED_META),order:[]};
 SEED_BOARDS.forEach(b=>{S.boards[b.id]=clone(b);S.order.push(b.id)});
@@ -238,11 +238,11 @@ function renderMain(){
   if(U.sec==='cat')return renderCat();
   if(U.sec==='area')return renderArea();
   const b=B();
-  const sbs=U.sbs&&!!folderOf(b)&&siblings(b).length>0;const v=sbs?sbsView(b):{bird:birdView,story:storyView,list:listView,shoot:shootView,build:buildView,tale:taleView,script:scriptView}[U.view](U.view==='story'?b:act(b));
+  const sbs=U.sbs&&!!folderOf(b)&&siblings(b).length>0;const v=sbs?sbsView(b):{bird:birdView,story:storyView,day:dayView,list:listView,shoot:shootView,build:buildView,tale:taleView,script:scriptView}[U.view](U.view==='story'?b:act(b));
   $('main').innerHTML=`<div class="head"><div><h1 id="bName" title="Tap to rename this board" style="cursor:text">${esc(b.name)} <span style="font-size:.55em;opacity:.45;font-weight:400">✎ rename</span></h1><div class="sub">${folderOf(b)?esc(AREAS.find(x=>x[0]===areaOf(b))[1])+' › '+esc(fnameOf(b))+' · ':''}${esc(b.sub||'')} · ${esc(b.status||'')}</div></div>
     <div class="acts">${tplBtn(b)}${!folderOf(b)&&!SEED_BOARDS.some(x=>x.id===b.id)?`<button class="btn" id="rmV" data-lab="Delete board">Delete board</button>`:''}<button class="btn" id="addV">Add version</button><button class="btn" id="dupB">Duplicate board</button><button class="btn pri" id="addS">Add shot</button></div></div>
   ${versionBar(b)}${U.addPick?pickHTML(b):''}${sbs?'':`<div class="tabs" role="tablist">${VIEWS.map(([k,n])=>`<button class="tab ${U.view===k?'on':''}" role="tab" aria-selected="${U.view===k}" data-v="${k}">${n}</button>`).join('')}</div>`}${v}`;
-  wireMain(b);watchClips();if(U.view==='script'&&!sbs)wireScript(b);if(U.view==='tale'&&!sbs)wireTale(b);
+  wireMain(b);watchClips();if(U.view==='script'&&!sbs)wireScript(b);if(U.view==='day'&&!sbs)wireDay(b);if(U.view==='tale'&&!sbs)wireTale(b);
 }
 function siblings(b){return b.family?S.order.map(i=>S.boards[i]).filter(x=>x&&x.family===b.family&&x.id!==b.id):[]}
 function versionBar(b){
@@ -417,6 +417,32 @@ function shootView(b){
 }
 const toMin=t=>{const [h,m]=String(t).split(':').map(Number);return (h||0)*60+(m||0)};
 const fromMin=x=>{const h=Math.floor(x/60)%24,m=x%60,ap=h>=12?'PM':'AM';return ((h%12)||12)+':'+(m<10?'0':'')+m+' '+ap};
+
+/* ---------- shoot day: one lens at a time, in walk-through order ---------- */
+const dayType=s=>qType(s)||(gearOf(s)==='Drone'?'drone':parseInt(s.lens,10)>=35?'detail':'wide');
+const dayRoom=s=>s.kind==='drone'?'In the air':s.kind==='agent'?'Agent on camera':qRoom(s)||s.loc||'Other';
+function dayList(b,t){const at=s=>{const i=ROOMS.findIndex(x=>x[0]===qRoom(s));return i<0?99:i};return act(b).shots.filter(s=>s.roll!=='G'&&dayType(s)===t).map((s,i)=>[s,i]).sort((p,q)=>t==='drone'||t==='agent'?p[1]-q[1]:at(p[0])-at(q[0])||p[1]-q[1]).map(x=>x[0])}
+const dayTypes=b=>['wide','detail','drone','agent'].filter(t=>dayList(b,t).length);
+function dayView(b){const ts=dayTypes(b);if(!ts.length)return '<div class="empty">No shots on this board yet.</div>';
+  if(!ts.includes(U.lens))U.lens=ts.find(t=>dayList(b,t).some(s=>!s.got))||ts[0];
+  const t=U.lens,list=dayList(b,t),done=list.filter(s=>s.got).length,nx=list.find(s=>!s.got),nt=ts.find(x=>x!==t&&dayList(b,x).some(s=>!s.got)),pos={};
+  comboRuns(act(b)).forEach(r=>r.shots.forEach((s,i)=>pos[s.id]=[r.key,i+1,r.shots.length]));
+  const lens=l=>[...new Set(dayList(b,l).map(s=>s.lens).filter(Boolean))].slice(0,2).join(' + ');let last=null;
+  const row=(s,i)=>{const m=moveOf(s.move),rm=dayRoom(s),h=rm!==last?`<h3 class="dr">${esc(rm)}</h3>`:'',p=pos[s.id],op=U.how===s.id,res=heroSrc(s),how=gimbalSrc(s);last=rm;
+    return `${h}<article class="ds ${s.got?'got':''} ${s===nx?'next':''}" id="ds-${s.id}"><label class="dk"><input type="checkbox" data-dgot="${s.id}" ${s.got?'checked':''} aria-label="Got shot ${i+1}, ${esc(s.title||s.pos)}"></label>
+    <button class="dm" data-how2="${s.id}" aria-expanded="${op}"><span class="dt">${frameHTML(s,'frame')}</span><span class="dx">${s===nx?'<em>Shoot this next</em>':''}<b>${i+1}. ${esc(s.title||s.pos||s.script)}</b><strong>${esc(m.name)}</strong><span>${esc(s.lens)}${s.fps?' · '+s.fps+' fps':''} · ${s.dur}s in the video</span>${p?`<span class="dc">Combo ${esc(p[0])}, clip ${p[1]} of ${p[2]} · roll ${+s.dur+4}s</span>`:''}<u>${op?'Hide':'How to shoot it'}</u></span></button>
+    ${op?`<div class="dh"><div class="dv">${how?`<figure><video src="${esc(how)}" autoplay muted loop playsinline></video><figcaption>How to do it</figcaption></figure>`:''}${res?`<figure><video src="${esc(res)}" autoplay muted loop playsinline></video><figcaption>What it should look like</figcaption></figure>`:''}</div>${how||res?'':'<p>No clip for this move yet.</p>'}<p><b>Do this:</b> ${esc(m.tech)}</p><p><b>Watch out:</b> ${esc(m.mistake)}</p><p><b>Tip:</b> ${esc(m.tip)}</p>${s.notes?`<p><b>Your note:</b> ${esc(s.notes)}</p>`:''}<div class="df"><button class="btn" data-open="${s.id}">Edit shot</button><button class="btn pri" data-dgot2="${s.id}">${s.got?'Not done yet':'Got it, next shot'}</button></div></div>`:''}</article>`};
+  return `<div class="dl">${ts.map(l=>{const x=dayList(b,l),d=x.filter(s=>s.got).length;return `<button data-lens="${l}" class="${l===t?'on':''}" aria-pressed="${l===t}" style="--qc:${QC[l]}"><b>${QT[l][0]}</b><span>${esc(l==='drone'?'Mavic 3':lens(l))}</span><i>${d===x.length?'✓ Done':d+' of '+x.length}</i></button>`}).join('')}</div>
+  ${nx?'':`<div class="dd9"><b>${QT[t][0]} shots are done.</b>${nt?`<button class="btn pri" data-lens="${nt}">Switch to ${QT[nt][0]}${nt==='drone'||nt==='agent'?'':' · '+esc(lens(nt))}</button>`:'<span>That is every shot. You can pack up.</span>'}</div>`}
+  <p class="dn">${done} of ${list.length} ${QT[t][0].toLowerCase()} shots done. Tap a shot to see how to do it.</p>${list.map(row).join('')}
+  <div class="df"><button class="btn" id="dayReset">Clear all checkmarks</button></div>`}
+function wireDay(b){const m=$('main'),go=id=>{const e=$('ds-'+id);if(e)e.scrollIntoView({block:'center'})};
+  const mark=(id,v)=>{const s=shotById(b,id);s.got=v;touch(b);U.how=null;const n=dayList(b,U.lens).find(x=>!x.got);renderMain();if(v){if(n)go(n.id);else{const d=m.querySelector('.dd9');if(d)d.scrollIntoView({block:'center'})}}};
+  m.querySelectorAll('[data-lens]').forEach(e=>e.onclick=()=>{U.lens=e.dataset.lens;U.how=null;renderMain();const d=m.querySelector('.dl');if(d)d.scrollIntoView({block:'start'})});
+  m.querySelectorAll('[data-dgot]').forEach(e=>e.onchange=()=>mark(e.dataset.dgot,e.checked));
+  m.querySelectorAll('[data-dgot2]').forEach(e=>e.onclick=()=>mark(e.dataset.dgot2,!shotById(b,e.dataset.dgot2).got));
+  m.querySelectorAll('[data-how2]').forEach(e=>e.onclick=()=>{const id=e.dataset.how2;U.how=U.how===id?null:id;renderMain();const x=$('ds-'+id);if(x){x.scrollIntoView({block:U.how?'start':'nearest'});x.querySelector('.dm').focus({preventScroll:true})}});
+  const z=$('dayReset');if(z)z.onclick=()=>{if(!z.classList.contains('armed')){z.classList.add('armed');z.textContent='Tap again to clear every lens';setTimeout(()=>{if(z.isConnected){z.classList.remove('armed');z.textContent='Clear all checkmarks'}},3500);return}b.shots.forEach(s=>s.got=false);touch(b);U.how=null;U.lens=null;renderMain()}}
 
 /* ---------- combos + hard moves ---------- */
 function buildView(b){
@@ -685,7 +711,7 @@ let clipObs=null;
 function watchClips(){if(clipObs)clipObs.disconnect();if(!('IntersectionObserver' in window))return;const still=matchMedia('(prefers-reduced-motion:reduce)').matches;
   clipObs=new IntersectionObserver(q=>q.forEach(x=>{if(x.isIntersecting&&!still)x.target.play().catch(()=>{});else x.target.pause()}),{threshold:.2});document.querySelectorAll('#main video.ct').forEach(v=>clipObs.observe(v))}
 /* direct links: #13-shots and #123-main */
-function goHash(){const h=location.hash.slice(1);if(h==='13-shots'){U.sec='s910';U.shot=null}else if((h==='123-main'&&S.boards.main123)||(h==='123-tour'&&S.boards.main123tour)){U.sec='board';U.board=h==='123-tour'?'main123tour':'main123';U.area='properties';U.view='story';U.shot=null;U.sbs=false}else return false;return true}
+function goHash(){const h=location.hash.slice(1);if(h==='13-shots'){U.sec='s910';U.shot=null}else if(((h==='123-main'||h==='123-shoot')&&S.boards.main123)||(h==='123-tour'&&S.boards.main123tour)){U.sec='board';U.board=h==='123-tour'?'main123tour':'main123';U.area='properties';U.view=h==='123-shoot'?'day':'story';U.shot=null;U.sbs=false}else return false;return true}
 addEventListener('hashchange',()=>{if(goHash())render()});
 /* ---------- preset shot picker (Add shot) ---------- */
 const PRESETS=(()=>{const seen=new Set(),out=[];if(typeof SEED_BOARDS==='undefined')return out;
