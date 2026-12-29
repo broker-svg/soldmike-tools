@@ -25,6 +25,9 @@ const MOVES = [
   ,{id:19,name:'Rise & Reveal',lens:'Drone',mode:'Mavic 3',hard:2,tech:'Start low with the camera straight down over the pool. Rise straight up and twist (yaw) slowly at the same time, so the house turns into place as it is revealed.',mistake:'Twisting too fast. Keep the turn slow and steady, and keep the pool in the centre while you climb.',tip:'The cool one. Slowed down in the edit so the twist has time to land.',res:'clips/19_rise_reveal_result.mp4',op:'clips/19_rise_reveal_operator.mp4'}
   ,{id:21,name:'Drone Zoom Out',lens:'Drone',mode:'Mavic 3',hard:1,tech:'Camera straight down over the house. Rise straight up, then fly backward and tilt the camera up until the neighbourhood and horizon show.',mistake:'Drifting off the house while you climb. Keep the roof in the centre until you start the tilt.',tip:'A simple pull-out. Use it or hide it; the Rise & Reveal is the hero version.',res:'clips/21_drone_zoom_out_result.mp4',op:'clips/21_drone_zoom_out_operator.mp4'}
   ,{id:20,name:'Kitchen Orbit',lens:'Wide',mode:'Standard',hard:3,tech:'Walk the length of the island in an arc while turning the gimbal to keep the island in frame, so the camera swings around it from the end to the side.',mistake:'Walking straight and only panning. Your feet do the orbit, the gimbal just keeps the island centred.',tip:'Michael\'s kitchen orbit (the Boss Level move). Use it for the kitchen only. Other rooms keep the regular Orbit.',res:'clips/20_kitchen_orbit_result.mp4',op:'clips/20_kitchen_orbit_operator.mp4'}
+  ,{id:22,name:'Drone Push',lens:'Drone',mode:'Mavic 3',hard:1,tech:'Line up on the front door, then fly straight in at one steady speed.',mistake:'Speeding up or steering partway in. Set the line first, then push one stick.',tip:'Start further back than you think, so the edit has room to ramp.'}
+  ,{id:23,name:'Drone Orbit',lens:'Drone',mode:'Mavic 3',hard:2,tech:'Circle the house at one height and speed, keeping it in the centre.',mistake:'Letting the house drift out of the centre of the frame.',tip:'A quarter circle is plenty for a reel.'}
+  ,{id:24,name:'Drone Orbit Push',lens:'Drone',mode:'Mavic 3',hard:3,tech:'Circle the house while closing in on it, keeping it in the centre.',mistake:'Closing in too fast, so the house fills the frame before the turn reads.',tip:'Finish moving forward, so it hands off to the next push.'}
 ];
 
 const KINDS = {
@@ -558,7 +561,7 @@ const E='Exterior · Sony',D='Exterior · Drone',M='Interior · Main',U='Interio
 /* title, kind, beat, loc, seconds, move, lens, image, combo */
 const rows=[
 ['Agent opens','agent','Agent',G,5,0,'24mm','m2'],
-['Drone orbit push','drone','Combo',D,1.5,14,'Drone','sb-drone-open-v','A'],
+['Drone orbit push','drone','Combo',D,1.5,24,'Drone','sb-drone-open-v','A'],
 ['Exterior','wide','Combo',E,2.5,1,w,'sb-money-front-v','A'],
 ['Living room','wide','Combo',M,2.5,2,w,'sb-family-v','A'],
 ['Kitchen','wide','Combo',M,2,3,w,'sb-kitchen-orbit-v','A'],
@@ -585,9 +588,9 @@ const rows=[
 ['Bedroom 3','wide','Pace up',U,1,1,w,'sb-bedroom-curve-v'],
 ['Bathroom','wide','Pace up',U,1,1,w,'sb-vanity-v'],
 ['Backyard','wide','Pace up',E,1,7,w,'sb-backyard-v'],
-['Drone push','drone','Pace up',D,1,14,'Drone','sb-birdseye-v'],
+['Drone push','drone','Pace up',D,1,22,'Drone','sb-birdseye-v'],
 ['Agent closes','agent','Agent',G,5,0,'24mm','m2'],
-['Drone orbit','drone','Ending',D,1.5,14,'Drone','sb-drone360-v'],
+['Drone orbit','drone','Ending',D,1.5,23,'Drone','sb-drone360-v'],
 ['Drone pull away','drone','Ending',D,1,21,'Drone','sb-closing-v']];
 const shots=rows.map((r,i)=>{const [title,kind,beat,loc,dur,move,lens,img,combo]=r,id='ms'+(i+1),a=kind==='agent',mv=MOVES.find(x=>x.id===move)||{hard:1};
 const s={id,lid:id,roll:a?'A':'B',kind,beat,loc,pos:title,title,dur,move,hard:mv.hard,lens,fps:combo||kind==='closeup'?60:30,script:'',gfx:'',broll:'',f:{img:'img/'+img+'.jpg'}};if(combo){s.combo=combo;s.ramp=true}return s});
@@ -598,3 +601,6 @@ combos:{A:{name:'The combo: drone to ensuite',why:'Six speed-ramped shots that s
 /* Virtual Tour: same shots and timing as the reel, horizontal, linked to it */
 const t=JSON.parse(JSON.stringify(SEED_BOARDS.find(b=>b.id==='main123')));Object.assign(t,{id:'main123tour',version:'Virtual Tour',name:'123 Main St · Virtual Tour',sub:'Horizontal · linked to the reel · same 60-second timeline',aspect:'16/9'});
 t.shots.forEach((s,i)=>{s.id='mt12-'+(i+1);s.f.img=s.f.img.replace('-v.jpg','.jpg')});SEED_BOARDS.push(t)})();
+/* Quick edit: room, default location, wide picture, detail picture, words that mean this room */
+const ROOMS=[['Exterior','Exterior · Sony','money-front','ext-close',/exterior|front|entrance|curb/],['Foyer','Interior · Main','foyer','door',/foyer|entry/],['Living room','Interior · Main','family','close',/living|family|fireplace/],['Kitchen','Interior · Main','kitchen-wide','kitchen-close',/kitchen|island|faucet/],['Dining room','Interior · Main','dining-push','dining-close',/dining/],['Staircase','Interior · Main','stairs','stairs-close',/stair/],['Den','Interior · Main','fpv','close',/\bden\b|office/],['Master','Interior · Second','master','master-close',/master|primary/],['Ensuite','Interior · Second','ensuite','ensuite-close',/ensuite/],['Bedroom','Interior · Second','bedroom-push','master-close',/bedroom/],['Bathroom','Interior · Second','vanity','ensuite-close',/bathroom|vanity|powder/],['Basement','Interior · Basement','basement','close',/basement/],['Backyard','Exterior · Sony','backyard','ext-close',/backyard|yard|pool|patio/]];
+const DRONE_PICKS=[[22,'Push','birdseye'],[23,'Orbit','drone360'],[21,'Pull away','closing'],[24,'Orbit + push','drone-open']];

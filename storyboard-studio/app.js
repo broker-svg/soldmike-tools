@@ -330,6 +330,7 @@ function storyView(b){
       <div class="body"><div class="line${s.script?'':' nm'}">${line}</div>
         <div class="kv">${s.lens?`<b>Lens</b><span>${esc(s.lens)}${s.fps?' · '+s.fps+' fps':''}</span>`:''}<b>Where</b><span>${esc(s.loc)}${s.pos&&!s.title?' · '+esc(s.pos):''}</span>${s.gfx?`<b>Graphic</b><span>${esc(s.gfx)}</span>`:''}${s.broll?`<b>B-roll</b><span>${esc(s.broll)}</span>`:''}</div>
         ${moveBig(m,s)}
+        <button class="editb" data-open="${s.id}">Edit shot</button>
         <div class="cfoot">${comboBtn(b.id,s)}<label class="capt hidt"><input type="checkbox" data-hid="${b.id}|${s.id}" ${s.hidden?'checked':''}>Hide</label><button class="delb" data-del="${b.id}|${s.id}">Delete</button></div></div>
       ${combosNext(b,i)?`<div class="link"><span class="lk" title="${esc(s.link||'Linked to next clip')}">${esc(s.combo)}</span></div>`:''}
     </article>`}).join('')}<button class="addcard" id="addS2">Add shot</button></div>`;
@@ -530,7 +531,7 @@ function wireScript(b){const m=$('main');
 
 /* ---------- wiring ---------- */
 function hover(){document.querySelectorAll('video[data-hv]').forEach(v=>{v.onmouseenter=()=>v.play().catch(()=>{});v.onmouseleave=()=>v.pause();v.onclick=()=>v.paused?v.play().catch(()=>{}):v.pause()})}
-function open(id){U.shot=id;const os=shotById(B(),id);U.itab=B().fill&&os&&heroSrc(os)?'hero':'frame';renderInsp();document.querySelectorAll('.sel').forEach(e=>e.classList.remove('sel'));document.querySelectorAll(`[data-s="${id}"]`).forEach(e=>e.classList.add('sel'))}
+function open(id){U.shot=id;U.qsnap=null;const os=shotById(B(),id);U.itab=B().fill&&os&&heroSrc(os)?'hero':'frame';renderInsp();document.querySelectorAll('.sel').forEach(e=>e.classList.remove('sel'));document.querySelectorAll(`[data-s="${id}"]`).forEach(e=>e.classList.add('sel'))}
 function wireMain(b){
   const m=$('main');
   m.querySelectorAll('[data-v]').forEach(e=>e.onclick=()=>{U.view=e.dataset.v;renderMain();lsWrite()});
@@ -600,9 +601,11 @@ function renderInsp(){
   el.innerHTML=`<div class="ih"><h2>Shot ${i+1}</h2><button class="x" id="prevS" aria-label="Previous shot">←</button><button class="x" style="margin-left:0" id="nextS" aria-label="Next shot">→</button><button class="x" id="closeI">Close</button></div>
   <div class="vtabs"><button class="${tab==='frame'?'on':''}" data-it="frame">Frame</button><button class="${tab==='hero'?'on':''}" data-it="hero" ${heroSrc(s)?'':'disabled'}>Hero moment</button><button class="${tab==='gimbal'?'on':''}" data-it="gimbal" ${gimbalSrc(s)?'':'disabled'}>Gimbal move</button></div>
   <div class="three"><div>${frameHTML(s,tab)}</div><div class="side">${side}</div></div>
-  ${s.kind==='agent'?'':`<div class="swap"><b>Swap the move</b><p>Tap one to change this shot and its clip.</p>${['wide','detail'].map(t=>`<span class="swl ${t}">${t==='wide'?'Wide':'Detail · 50mm'}</span><div class="swg">${SHOTS910.filter(x=>x[2]===t).map(([id,n])=>`<button class="${s.move==id?'on':''}" data-swap="${id}" aria-pressed="${s.move==id}"><img src="img/s910-${String(id).padStart(2,'0')}.jpg" alt="">${esc(n)}</button>`).join('')}</div>`).join('')}</div>`}
+  ${quickHTML(b,s)}
   ${assets?`<div class="up">${['frame','hero','gimbal'].map(k=>`<label class="btn">Upload ${k}<input type="file" accept="${k==='frame'?'image/*':'video/*,image/gif'}" data-up2="${k}"></label>`).join('')}</div>`:''}
   <label class="fld note4"><span>Note for Claude</span><textarea data-f="ask" placeholder="Type a change for this shot, then tell Claude to check your notes.">${esc(s.ask)}</textarea></label>
+  <details class="more" ${U.more?'open':''}><summary>More details</summary>
+  <label class="fld"><span>Name</span><input data-f="title" value="${esc(s.title)}"></label>
   <label class="fld"><span>Script line</span><textarea data-f="script">${esc(s.script)}</textarea></label>
   <label class="fld"><span>Graphic overlay</span><textarea data-f="gfx">${esc(s.gfx)}</textarea></label>
   <label class="fld"><span>B-roll over top</span><input data-f="broll" value="${esc(s.broll)}"></label>
@@ -612,6 +615,7 @@ function renderInsp(){
   <div class="fg2"><label class="fld"><span>Frame rate</span><input data-f="fps" value="${esc(s.fps)}"></label><label class="fld"><span>Beat</span><input data-f="beat" value="${esc(s.beat)}"></label></div>
   <label class="fld"><span>Notes</span><textarea data-f="notes">${esc(s.notes)}</textarea></label>
   ${b.family?`<label class="solo"><input type="checkbox" id="soloS" ${s.solo?'checked':''}> Change this shot only on this version</label>`:''}
+  </details>
   <div class="up"><button class="btn" id="linkN">${combosNext(b,i)?'Unlink from next clip':'Link to next clip (combo)'}</button><button class="btn" id="dupS">Duplicate</button><button class="btn" id="delS">Delete</button></div>`;
   $('closeI').onclick=()=>{U.shot=null;renderInsp();document.querySelectorAll('.sel').forEach(e=>e.classList.remove('sel'))};
   $('prevS').onclick=()=>{const p=b.shots[i-1];if(p)open(p.id)};
@@ -620,14 +624,47 @@ function renderInsp(){
   let t;
   el.querySelectorAll('[data-f]').forEach(e=>{e.oninput=()=>{const k=e.dataset.f;s[k]=e.type==='number'||k==='move'||k==='hard'?+e.value:e.value;syncShot(b,s,k);touch(b);clearTimeout(t);t=setTimeout(renderMain,250)};if(e.tagName==='SELECT')e.onchange=()=>{e.oninput();renderInsp()}});
   el.querySelectorAll('[data-up2]').forEach(e=>e.onchange=async()=>{const f=e.files[0];if(!f)return;toast('Uploading…');try{const r=await assets.upload(f);s.media=s.media||{};s.media[e.dataset.up2]={id:r.id,url:r.url};touch(b);render();toast('Uploaded')}catch(x){toast('Upload failed. Files must be under 20 MB.')}});
-  el.querySelectorAll('[data-swap]').forEach(e=>e.onclick=()=>{const id=+e.dataset.swap,x=SHOTS910.find(y=>y[0]===id),det=x[2]==='detail';
-    s.move=id;s.hard=moveOf(id).hard;s.kind=det?'closeup':'wide';s.lens=det?'50mm':'12mm';if(s.media)delete s.media.hero;['move','hard','kind','lens'].forEach(k=>syncShot(b,s,k));
-    U.ctab[s.id]='hero';U.itab='hero';touch(b);renderMain();renderInsp();toast(`Shot ${i+1} is now ${x[1]}`)});
+  wireQuick(el,b,s);const mo=el.querySelector('.more');if(mo)mo.ontoggle=()=>{U.more=mo.open};
   const so=$('soloS');if(so)so.onchange=()=>{s.solo=so.checked;touch(b)};
   $('linkN').onclick=()=>{const n=b.shots[i+1];if(!n)return toast('This is the last shot');if(combosNext(b,i)){delete n.combo;delete s.link}else{const k=s.combo||nextCombo(b);s.combo=k;n.combo=k;b.combos[k]=b.combos[k]||{name:'New combo',why:'',handoff:'Match speed and direction across the cut.',drill:['Rehearse the move','Shoot each clip with 2s of room at both ends','Check the handoff on the monitor'],checks:[]}}touch(b);render()};
   $('dupS').onclick=()=>{const c=clone(s);c.id='s'+Math.random().toString(36).slice(2,9);c.got=false;b.shots.splice(i+1,0,c);touch(b);renderMain();open(c.id)};
   let armed=false;$('delS').onclick=e=>{if(!armed){armed=true;e.target.textContent='Tap again to delete';return}b.shots.splice(i,1);U.shot=null;touch(b);render()};
 }
+/* ---------- quick edit: camera, room, move, seconds ---------- */
+const QT={wide:['Wide','12mm'],detail:['Detail','50mm'],drone:['Drone','Mavic 3'],agent:['Agent','On camera']},QC={wide:'#4d9be6',detail:'#f2c230',drone:'#46c46f',agent:'#d9c9a3'};
+const qType=s=>s.kind==='agent'||(s.roll==='A'&&s.kind==='medium')?'agent':s.kind==='drone'?'drone':s.kind==='closeup'?'detail':['wide','hero','burst','medium'].includes(s.kind)?'wide':'';
+const qRoom=s=>{const n=((s.title||s.pos||'')+'').toLowerCase();return s.room||(ROOMS.find(x=>x[4].test(n))||[''])[0]};
+const qMoves=t=>t==='drone'?DRONE_PICKS.map(([id,n,p])=>[id,n,'img/sb-'+p+'.jpg']):SHOTS910.filter(x=>x[2]===t).map(([id,n])=>[id,n,'img/s910-'+String(id).padStart(2,'0')+'.jpg']);
+function quickHTML(b,s){const t=qType(s),rm=qRoom(s),mv=t&&t!=='agent'?qMoves(t):[],tot=act(b).shots.reduce((x,y)=>x+ +y.dur,0);let n=1;
+  const step=x=>`<h3><i>${n++}</i>${x}</h3>`,btn=(k,v,on,l,st='')=>`<button data-q="${k}" data-qv="${esc(v)}" class="${on?'on':''}" aria-pressed="${!!on}" ${st}>${l}</button>`;
+  return `<div class="quick">${step('Camera')}<div class="qt">${Object.entries(QT).map(([k,[l,x]])=>btn('type',k,t===k,`<b>${l}</b>${x}`,`style="--qc:${QC[k]}"`)).join('')}</div>
+  ${t==='drone'||t==='agent'?'':step('Room')+`<div class="qr">${ROOMS.map(x=>btn('room',x[0],rm===x[0],x[0])).join('')}</div>`}
+  ${mv.length?step(t==='drone'?'Drone move':t==='detail'?'Detail move':'Wide move')+`<div class="swg">${mv.map(([id,l,p])=>btn('move',id,s.move==id,`<img src="${p}" alt="">${esc(l)}`)).join('')}</div>`:''}
+  ${step('Seconds')}<div class="qr">${[...new Set([.5,1,1.5,2,2.5,3,5,+s.dur])].sort((x,y)=>x-y).map(x=>btn('dur',x,+s.dur===x,x+'s')).join('')}</div>
+  <div class="qf"><span class="${tot>(b.target||60)?'over':''}">Total ${Math.round(tot*10)/10}s of ${b.target||60}s</span><button class="btn" id="qUndo" ${U.qsnap?'':'disabled'}>Undo changes</button><button class="btn pri" id="qDone">Done</button></div></div>`}
+const qSibs=(b,s)=>b.family&&b.linked!==false&&!s.solo?siblings(b).filter(x=>x.linked!==false).map(x=>[x,x.shots.find(y=>y.lid===s.lid)]).filter(x=>x[1]&&!x[1].solo):[];
+function quickSet(b,s,k,v){const sibs=qSibs(b,s),all=[[b,s],...sibs];
+  if(!U.qsnap)U.qsnap=all.map(([x,y])=>[x.id,y.id,clone(y)]);
+  const old={title:s.title,dur:s.dur},set=o=>{Object.assign(s,o);Object.keys(o).forEach(f=>syncShot(b,s,f))};
+  const pic=n=>all.forEach(([x,y])=>{y.f={img:'img/sb-'+n+(x.aspect==='16/9'?'':'-v')+'.jpg'};if(y.media)delete y.media.frame});
+  const name=n=>{const used=b.shots.filter(x=>x!==s).map(x=>x.title||x.pos);let t=n,c=2;while(used.includes(t))t=n+' '+c++;s.title=t;set({pos:t})};
+  const useMove=id=>{set({move:id,hard:moveOf(id).hard||1});all.forEach(([,y])=>{if(y.media){delete y.media.hero;delete y.media.gimbal}})};
+  const place=(room,t)=>{const r=ROOMS.find(x=>x[0]===room)||ROOMS[2],same=b.shots.find(x=>x!==s&&x.kind!=='drone'&&x.kind!=='agent'&&x.loc&&qRoom(x)===r[0]);all.forEach(([,y])=>y.room=r[0]);set({loc:same?same.loc:r[1]});pic(t==='detail'?r[3]:r[2]);name(r[0]+(t==='detail'?' detail':''))};
+  const droneAs=id=>{const p=DRONE_PICKS.find(x=>x[0]===id);useMove(id);pic(p[2]);name('Drone '+p[1].toLowerCase().replace(' + ',' '))};
+  if(k==='type'){if(qType(s)===v)return;const room=qRoom(s);
+    if(v==='agent'){set({kind:'agent',roll:'A',lens:'24mm',fps:30,loc:'Inside or out'});useMove(0);all.forEach(([,y])=>{y.f={img:'img/m2.jpg'};if(y.media)delete y.media.frame;delete y.room});name('Agent on camera')}
+    else if(v==='drone'){set({kind:'drone',roll:'B',lens:'Drone',fps:30,loc:'Exterior · Drone'});all.forEach(([,y])=>delete y.room);droneAs(22)}
+    else{set({kind:v==='detail'?'closeup':'wide',roll:'B',lens:v==='detail'?'50mm':'12mm',fps:v==='detail'||s.combo?60:30});if(!qMoves(v).some(x=>x[0]===s.move))useMove(v==='detail'?9:1);place(room||'Exterior',v)}}
+  else if(k==='room')place(v,qType(s));
+  else if(k==='move'){if(qType(s)==='drone')droneAs(+v);else useMove(+v)}
+  else if(k==='dur')s.dur=+v;
+  sibs.forEach(([,y])=>{if(y.title===old.title)y.title=s.title;if(y.dur===old.dur)y.dur=s.dur});
+  all.forEach(([x,y])=>{const h=heroSrc(y)&&y.kind!=='agent'&&x.fill;U.ctab[y.id]=h?'hero':'frame';touch(x)});U.itab=U.ctab[s.id]}
+function wireQuick(el,b,s){
+  el.querySelectorAll('[data-q]').forEach(e=>e.onclick=()=>{const k=e.dataset.q,v=e.dataset.qv,y=el.scrollTop,my=$('main').scrollTop;quickSet(b,s,k,v);renderMain();renderInsp();el.scrollTop=y;$('main').scrollTop=my;
+    const f=[...el.querySelectorAll(`[data-q="${k}"]`)].find(x=>x.dataset.qv===v);if(f)f.focus({preventScroll:true})});
+  $('qUndo').onclick=()=>{(U.qsnap||[]).forEach(([bi,si,c])=>{const x=S.boards[bi],j=x?x.shots.findIndex(y=>y.id===si):-1;if(j<0)return;x.shots[j]=c;delete U.ctab[si];touch(x)});U.qsnap=null;U.itab=b.fill&&heroSrc(shotById(b,s.id))?'hero':'frame';renderMain();renderInsp();toast('Changes undone')};
+  $('qDone').onclick=()=>$('closeI').click()}
 /* ---------- 13 Shots (910) ---------- */
 function shot910(id){const x=SHOTS910.find(y=>y[0]===id),det=x[2]==='detail',m=moveOf(id);return {id:rid(),roll:'B',kind:det?'closeup':'wide',beat:'New',loc:'Location',pos:x[1],title:x[1],dur:det?2:1.5,move:id,hard:m.hard,lens:det?'50mm':'12mm',fps:det?60:30,script:'',gfx:'',broll:'',f:{img:'img/s910-'+String(id).padStart(2,'0')+'.jpg'}}}
 function render910(){
