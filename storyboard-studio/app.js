@@ -43,7 +43,7 @@ async function connect(){
   db.collection('boards').onSnapshot(q=>{
     let ch=false;
     q.docs.forEach(d=>{if(d.metadata.hasPendingWrites)return;const v=d.data();if(!v||!v.id||(S.meta.gone||[]).includes(v.id))return;const j=JSON.stringify(v);if(saved[v.id]===j)return;saved[v.id]=j;S.boards[v.id]=clone(v);ensureBase(S.boards[v.id],!v.tbase);{const d=tplDiff(S.boards[v.id]);if(d&&d.n)applyTpl(S.boards[v.id])}dirtyAll.add(v.id);if(!S.order.includes(v.id))S.order.push(v.id);ch=true});
-    if(ch&&!document.activeElement.closest?.('.insp'))render();
+    if(ch)link123();if(ch&&!document.activeElement.closest?.('.insp'))render();
   },()=>setSave('Online saving stopped. Kept on this computer.'));
   db.doc('meta/shoot').onSnapshot(d=>{if(d.exists&&!d.metadata.hasPendingWrites){S.meta=clone(d.data());if((S.meta.gone||[]).some(i=>S.boards[i])){purgeGone();render()}else if(U.view==='shoot')renderMain()}},()=>{});
   if(U.shot)renderInsp();
@@ -223,6 +223,8 @@ function sbsView(b){const vs=[b,...siblings(b)].sort((x,y)=>S.order.indexOf(x.id
 function removeBoard(b){const sib=siblings(b);delete S.boards[b.id];S.order=S.order.filter(i=>i!==b.id);S.meta.gone=S.meta.gone||[];if(!S.meta.gone.includes(b.id))S.meta.gone.push(b.id);touchMeta();dirty.delete(b.id);dirtyAll.delete(b.id);
   if(db){try{const p=db.doc('boards/'+b.id).delete();if(p&&p.catch)p.catch(()=>{})}catch(e){}}
   U.sbs=false;U.shot=null;const tpl=!folderOf(b);if(sib.length){U.board=sib[0].id;U.sec='board'}else if(tpl){U.sec='cat';U.cat=b.cat||'houses';U.board=S.order[0]}else{U.sec='area';U.board=S.order[0]}render();toast(tpl?'Board deleted':sib.length?'Version removed':'Folder removed')}
+/* a reel saved before the tour existed gets linked to it */
+function link123(){const b=S.boards.main123;if(b&&!b.family&&S.boards.main123tour){b.family='main123';b.linked=true}}
 function purgeGone(){(S.meta.gone||[]).forEach(id=>{delete S.boards[id]});S.order=S.order.filter(i=>S.boards[i]);if(!S.boards[U.board])U.board=S.order[0]}
 
 /* ---------- main ---------- */
@@ -644,7 +646,7 @@ let clipObs=null;
 function watchClips(){if(clipObs)clipObs.disconnect();if(!('IntersectionObserver' in window))return;const still=matchMedia('(prefers-reduced-motion:reduce)').matches;
   clipObs=new IntersectionObserver(q=>q.forEach(x=>{if(x.isIntersecting&&!still)x.target.play().catch(()=>{});else x.target.pause()}),{threshold:.2});document.querySelectorAll('#main video.ct').forEach(v=>clipObs.observe(v))}
 /* direct links: #13-shots and #123-main */
-function goHash(){const h=location.hash.slice(1);if(h==='13-shots'){U.sec='s910';U.shot=null}else if(h==='123-main'&&S.boards.main123){U.sec='board';U.board='main123';U.area='properties';U.view='story';U.shot=null;U.sbs=false}else return false;return true}
+function goHash(){const h=location.hash.slice(1);if(h==='13-shots'){U.sec='s910';U.shot=null}else if((h==='123-main'&&S.boards.main123)||(h==='123-tour'&&S.boards.main123tour)){U.sec='board';U.board=h==='123-tour'?'main123tour':'main123';U.area='properties';U.view='story';U.shot=null;U.sbs=false}else return false;return true}
 addEventListener('hashchange',()=>{if(goHash())render()});
 /* ---------- preset shot picker (Add shot) ---------- */
 const PRESETS=(()=>{const seen=new Set(),out=[];if(typeof SEED_BOARDS==='undefined')return out;
@@ -682,7 +684,7 @@ const nextCombo=b=>'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').find(l=>!b.shots.some(
 function toast(t){const e=$('toast');e.textContent=t;e.hidden=false;clearTimeout(e._t);e._t=setTimeout(()=>e.hidden=true,t.length>60?4500:2200)}
 addEventListener('keydown',e=>{if(e.key==='Escape'&&U.shot){U.shot=null;renderInsp()}});
 
-lsRead();purgeGone();U.area=areaOf(B()||{});Object.values(S.boards).forEach(b=>ensureBase(b,dirtyAll.has(b.id)));let autoUp=0;Object.values(S.boards).forEach(b=>{const d=tplDiff(b);if(d&&d.n)autoUp+=applyTpl(b)});const viaLink=goHash();render();if(viaLink&&innerWidth<=820)setTimeout(()=>$('main').scrollIntoView(),60);if(autoUp)toast(`Template updates added to ${autoUp} ${autoUp===1?'shot':'shots'}. Your combos, hidden shots and order are kept.`);connect();
+lsRead();purgeGone();link123();U.area=areaOf(B()||{});Object.values(S.boards).forEach(b=>ensureBase(b,dirtyAll.has(b.id)));let autoUp=0;Object.values(S.boards).forEach(b=>{const d=tplDiff(b);if(d&&d.n)autoUp+=applyTpl(b)});const viaLink=goHash();render();if(viaLink&&innerWidth<=820)setTimeout(()=>$('main').scrollIntoView(),60);if(autoUp)toast(`Template updates added to ${autoUp} ${autoUp===1?'shot':'shots'}. Your combos, hidden shots and order are kept.`);connect();
 
 /* ---------- Update button (Nov 8): always at the top; turns gold when a newer version is live ---------- */
 async function latestVersion(){try{const r=await fetch('index.html?u='+Date.now(),{cache:'no-store'});if(!r.ok)return '';const t=await r.text();const m=t.match(/app\.js\?v=([^"&]+)/);return m?m[1]:''}catch(e){return ''}}
